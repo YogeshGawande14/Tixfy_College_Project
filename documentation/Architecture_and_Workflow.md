@@ -1,6 +1,6 @@
 # Tixify
 
-**Tixify** is a proposed movie discovery and cinema ticket booking platform. The updated scope adds private, movie-specific discussions so customers can invite friends and talk about a film.
+**Tixify** is a proposed movie discovery and cinema ticket booking platform. The updated scope supports **Customer**, **Admin**, and **Theatre Owner** roles, along with **Friends Discussion & Group Booking** and **CrowdSense** occupancy indicators.
 
 ## User and system workflows
 
@@ -159,12 +159,16 @@ flowchart LR
 
 ## Documentation
 
+- [Documentation Index](README.md)
 - [Requirements](Requirements.md)
 - [Module Specifications](Module_Specifications.md)
+- [Use Case Diagram Guide](Use_Case_Diagram.md)
 - [Database Design](Database_Design.md)
+- [ER Diagram Guide](ER_Diagram.md)
+- [Table Structure & Data Dictionary](Table_Structure.md)
 - [Tixify ERD (Mermaid)](Tixify_ERD.mmd)
 - [Activity 2 Project Scope](Activity2_Project_Scope.md)
 
 ## Project status
 
-This is an academic project prototype. The synopsis and requirements describe the proposed updated scope. Secure backend authorization, temporary seat locks, transaction-safe reservations, ticket verification, and Friends Movie Discussion need implementation and verification before being called complete. There is no payment gateway in the current scope.
+This is an academic project prototype. The synopsis and requirements describe the updated scope. Role-based authorization (`CUSTOMER`, `ADMIN`, `OWNER`), temporary seat locks, transaction-safe reservations, CrowdSense, and Friends Movie Discussion & Group Booking need implementation and verification before being called complete. There is no payment gateway in the current scope.
