@@ -1,0 +1,106 @@
+Create a clean, simple Database Table Structure Diagram for a movie ticket booking system called "Tixify" on a white background.
+
+Visual style for every table:
+- Draw each table as a rounded-corner table card with thin dark borders.
+- Put the Table Name in bold right above each table.
+- Header row: light blue fill (#C6DBFF) with bold dark text and 3 columns:
+  1. Column Name
+  2. Attribute
+  3. Data Type
+- Data rows: white fill with thin dark grid lines.
+- Connect related tables using clean elbowed (orthogonal) lines with 1 : N labels from Primary Keys to Foreign Keys.
+
+Arrange the tables neatly so lines do not cross:
+- Top row: CITIES -> THEATERS -> SCREENS -> SEATS
+- Middle row: USERS, MOVIES, SHOWS
+- Bottom row: BOOKINGS -> BOOKING_SEATS
+
+Include these 9 tables:
+
+Table: CITIES
+Column Name | Attribute | Data Type
+city_id | PK, NOT NULL | INT
+name | NOT NULL | VARCHAR(100)
+state | NOT NULL | VARCHAR(100)
+
+Table: USERS
+Column Name | Attribute | Data Type
+user_id | PK, NOT NULL | INT
+name | NOT NULL | VARCHAR(100)
+email | UNIQUE, NOT NULL | VARCHAR(150)
+password | NOT NULL | VARCHAR(255)
+phone | NULL | VARCHAR(20)
+role | NOT NULL (CUSTOMER / ADMIN / OWNER) | VARCHAR(20)
+created_at | NOT NULL | DATETIME
+
+Table: MOVIES
+Column Name | Attribute | Data Type
+movie_id | PK, NOT NULL | INT
+title | NOT NULL | VARCHAR(150)
+description | NULL | TEXT
+genre | NOT NULL | VARCHAR(50)
+language | NOT NULL | VARCHAR(50)
+duration_minutes | NOT NULL | INT
+rating | NULL | DECIMAL(3,1)
+release_date | NULL | DATE
+poster_url | NULL | VARCHAR(255)
+
+Table: THEATERS
+Column Name | Attribute | Data Type
+theater_id | PK, NOT NULL | INT
+name | NOT NULL | VARCHAR(150)
+address | NOT NULL | VARCHAR(255)
+city_id | FK, NOT NULL | INT
+owner_id | FK, NOT NULL | INT
+
+Table: SCREENS
+Column Name | Attribute | Data Type
+screen_id | PK, NOT NULL | INT
+name | NOT NULL | VARCHAR(50)
+total_seats | NOT NULL | INT
+theater_id | FK, NOT NULL | INT
+
+Table: SEATS
+Column Name | Attribute | Data Type
+seat_id | PK, NOT NULL | INT
+seat_number | NOT NULL | VARCHAR(10)
+seat_row | NOT NULL | VARCHAR(5)
+seat_col | NOT NULL | INT
+seat_type | NOT NULL | VARCHAR(20)
+screen_id | FK, NOT NULL | INT
+
+Table: SHOWS
+Column Name | Attribute | Data Type
+show_id | PK, NOT NULL | INT
+movie_id | FK, NOT NULL | INT
+screen_id | FK, NOT NULL | INT
+show_date | NOT NULL | DATE
+start_time | NOT NULL | TIME
+end_time | NOT NULL | TIME
+ticket_price | NOT NULL | DECIMAL(10,2)
+
+Table: BOOKINGS
+Column Name | Attribute | Data Type
+booking_id | PK, NOT NULL | INT
+user_id | FK, NOT NULL | INT
+show_id | FK, NOT NULL | INT
+total_price | NOT NULL | DECIMAL(10,2)
+status | NOT NULL | VARCHAR(30)
+booked_at | NOT NULL | DATETIME
+
+Table: BOOKING_SEATS
+Column Name | Attribute | Data Type
+booking_id | PK, FK, NOT NULL | INT
+seat_id | PK, FK, NOT NULL | INT
+
+Connect the tables with relationship lines:
+- CITIES (city_id) ---> THEATERS (city_id) [1 : N]
+- USERS (user_id) ---> THEATERS (owner_id) [1 : N]
+- THEATERS (theater_id) ---> SCREENS (theater_id) [1 : N]
+- SCREENS (screen_id) ---> SEATS (screen_id) [1 : N]
+- MOVIES (movie_id) ---> SHOWS (movie_id) [1 : N]
+- SCREENS (screen_id) ---> SHOWS (screen_id) [1 : N]
+- USERS (user_id) ---> BOOKINGS (user_id) [1 : N]
+- SHOWS (show_id) ---> BOOKINGS (show_id) [1 : N]
+- BOOKINGS (booking_id) ---> BOOKING_SEATS (booking_id) [1 : N]
+- SEATS (seat_id) ---> BOOKING_SEATS (seat_id) [1 : N]
