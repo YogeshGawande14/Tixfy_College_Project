@@ -42,7 +42,29 @@ The project focuses on providing a seamless booking experience while reducing bo
 - Ticket Reservation
 - Booking Summary
 - Tax & Cost Breakdown
-- Booking History
+- Booking History (View My Bookings)
+
+### 💬 Friends Discussion & Group Booking
+- Private Movie Discussions
+- Invite Friends & Vote
+- Consensus-Based Group Booking
+
+### 📊 Smart Show Features & CrowdSense
+- Alternative Show Finder
+- CrowdSense Occupancy Levels (Low, Medium, High)
+
+### 🛡️ Admin Module
+- Admin Login
+- Manage All Users
+- Manage All Movies
+- Manage All Theatres
+
+### 🎬 Theatre Owner Module
+- Owner Login
+- Manage Own Theatre Info
+- Manage Screens & Seats
+- Manage Shows
+- View Theatre Bookings
 
 ---
 
@@ -53,7 +75,6 @@ The project focuses on providing a seamless booking experience while reducing bo
 - JavaScript
 - HTML5
 - CSS3
-- Tailwind CSS
 
 ### Backend
 - Spring Boot
@@ -92,6 +113,10 @@ Spring Boot REST APIs
 3. Theatre & Show Management
 4. Interactive Seat Selection
 5. Booking & Ticket Confirmation
+6. Friends Discussion & Group Booking
+7. Alternative Show Finder & CrowdSense
+8. Admin Module
+9. Theatre Owner Module
 
 ---
 
