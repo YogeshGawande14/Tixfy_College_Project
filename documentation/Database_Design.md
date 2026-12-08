@@ -42,6 +42,12 @@ Never commit real database credentials. Use local environment variables or an un
 
 ![Tixify ERD](ER%20Diagram.png)
 
-The diagram summarizes the relationships indicated by the supplied seed SQL columns and references. The intended paths are: City → Theater → Screen → Seat; Movie + Screen → Show; User + Show → Booking; and Booking ↔ Seat through `booking_seats`. The `booking_seats` table acts as a junction between bookings and seats.
+For full AI-readable details, see:
+- [ER Diagram Guide](ER_Diagram.md)
+- [Table Structure & Data Dictionary](Table_Structure.md)
+- [Tixify ERD (Mermaid)](Tixify_ERD.mmd)
+- [Table Structure Diagram](Table%20Structure.png)
+
+The diagram summarizes the 9-table schema: City → Theater → Screen → Seat; Movie + Screen → Show; User + Show → Booking; User → Theater (`owner_id`); and Booking ↔ Seat through `booking_seats`. Additional tables (`Seat_Locks`, `Discussions`, `Comments`, `Groups`, `Group_Members`, `Movie_Votes`) are planned for temporary seat locking and Friends Discussion & Group Booking.
 
 **Schema note:** the supplied material is a seed-data script rather than the full `CREATE TABLE` DDL. Primary-key names shown in the diagram follow the referenced ID conventions and should be checked against the actual table definitions and JPA mappings before treating this as the final physical ERD.
