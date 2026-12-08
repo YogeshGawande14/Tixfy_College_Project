@@ -4,10 +4,10 @@ The submitted scope specifies MySQL. The local screenshots show a SQL file named
 
 | Domain | Intended role | Verify |
 |---|---|---|
-| User | User/account information | Required fields, uniqueness, password handling |
+| User | User/account information | Required fields, uniqueness, password handling, `role` (`CUSTOMER` / `ADMIN` / `OWNER`) |
 | Movie | Movie metadata | Fields and search/filter support |
 | City | City/location | Relationship to theatres |
-| Theater | Cinema details | City foreign key |
+| Theater | Cinema details | City foreign key, `owner_id` FK linking to the owner user |
 | Screen | Screen in a theatre | Theatre relationship |
 | Show | Scheduled screening | Movie, screen, date/time fields |
 | Seat | Seat and state/type | Screen relationship, availability state |
@@ -20,7 +20,12 @@ The submitted scope specifies MySQL. The local screenshots show a SQL file named
 - Movie may have many shows.
 - Screen may host shows at different times.
 - User may have many bookings.
+- Owner user (`OWNER` role) may own/manage theaters via `owner_id`.
 - Booking-to-seat cardinality depends on the actual schema.
+
+### Required schema additions for role-based access
+- **`USERS` table:** needs a `role` field with values `CUSTOMER` / `ADMIN` / `OWNER`.
+- **`THEATERS` table:** needs an `owner_id` foreign key linking to the owner user in `USERS`.
 
 ## Validation checklist
 - [ ] Compare SQL tables to entity mappings.
@@ -35,7 +40,7 @@ Never commit real database credentials. Use local environment variables or an un
 
 ## Entity Relationship Diagram (ERD)
 
-![Tixify ERD](Tixify_ERD.png)
+![Tixify ERD](ER%20Diagram.png)
 
 The diagram summarizes the relationships indicated by the supplied seed SQL columns and references. The intended paths are: City → Theater → Screen → Seat; Movie + Screen → Show; User + Show → Booking; and Booking ↔ Seat through `booking_seats`. The `booking_seats` table acts as a junction between bookings and seats.
 
