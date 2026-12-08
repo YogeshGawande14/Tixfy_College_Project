@@ -20,20 +20,22 @@ The project also aims to provide social movie discussions, group movie booking, 
 
 ## ✨ Key Features and Modules
 
-### 1. User Management
-- User registration and login.
-- Secure password storage.
-- User account management.
+### 1. User Roles & Account Management
+- **Customer:** Register, log in, manage account, browse movies, book tickets, join friend discussions, and **View My Bookings** (booking history).
+- **Admin:** Separate login, Manage Users, Manage Movies, and Manage Theatres.
+- **Theatre Owner:** Separate login, Manage Theatre, Manage Screens, Manage Shows, and View Bookings for their theatre.
+- Secure password storage and role-based access (`CUSTOMER`, `ADMIN`, `OWNER`).
 
 ### 2. Movie Management
 - Browse available movies.
 - View movie details, genres, and duration.
 - Explore movies based on available information.
 
-### 3. Cinema and Show Management
-- Display cinema information and locations.
+### 3. Theater and Show Management
+- Display theater information and locations by city.
 - View available screens.
 - Explore movie showtimes and ticket prices.
+- Theatre Owners can manage their theater, screens, and show schedules.
 
 ### 4. Interactive Seat Selection
 - Display an interactive cinema seating layout.
@@ -59,11 +61,11 @@ The project also aims to provide social movie discussions, group movie booking, 
 - Display estimated crowd levels using seat occupancy.
 - Categorize crowd levels as Low, Medium, and High.
 
-### 8. Booking and Payment Management
+### 8. Booking Management
 - Store booking information.
 - Maintain selected seat details.
 - Calculate total ticket amounts.
-- Record payment details and payment status.
+- Allow customers to **View My Bookings** and track booking status.
 
 ---
 
@@ -71,7 +73,7 @@ The project also aims to provide social movie discussions, group movie booking, 
 
 | Component | Technology |
 |---|---|
-| Frontend | HTML, CSS, JavaScript |
+| Frontend | React, JavaScript |
 | Backend | Java 21, Spring Boot |
 | API | REST API |
 | Database | MySQL |
@@ -90,26 +92,27 @@ The current ER diagram contains the following nine entities:
 
 | Entity | Purpose |
 |---|---|
-| Users | Stores registered user information |
+| Cities | Stores city and state information |
+| Users | Stores registered user, admin, and owner accounts |
 | Movies | Stores movie details |
-| Cinemas | Stores cinema information |
-| Screens | Stores cinema screen details |
+| Theaters | Stores theater information |
+| Screens | Stores theater screen details |
 | Seats | Stores individual seat information |
 | Shows | Stores movie show schedules |
 | Bookings | Stores ticket booking information |
 | Booking_Seats | Connects bookings with selected seats |
-| Payments | Stores payment information |
 
 ### Database Relationships
 
-- One cinema can have multiple screens.
+- One city can have multiple theaters.
+- One theater can have multiple screens.
 - One screen can contain multiple seats.
 - One screen can host multiple shows.
 - One movie can have multiple shows.
 - One user can make multiple bookings.
 - One show can have multiple bookings.
 - One booking can contain multiple seats.
-- One booking can have payment records.
+- One owner user can manage theaters.
 
 Primary Keys (PK) uniquely identify records, while Foreign Keys (FK) establish relationships between database tables.
 
@@ -136,8 +139,8 @@ These entities are proposed additions and are not included in the current nine-t
 4. User checks available showtimes.
 5. User selects seats from the seating layout.
 6. Selected seats are temporarily locked.
-7. User completes the booking and payment.
-8. Booking and payment details are stored in the database.
+7. User completes the booking.
+8. Booking details are stored in the database and visible under View My Bookings.
 
 Friends can additionally discuss movies, select group participants, and proceed with group booking.
 
@@ -150,15 +153,14 @@ Friends can additionally discuss movies, select group participants, and proceed 
 - Database constraints help prevent duplicate bookings.
 - Transaction management ensures reliable booking operations.
 - Temporary seat locks help avoid conflicting seat selections.
-- Payment status is maintained separately from booking information.
+- Role-based access separates Customer, Admin, and Theatre Owner operations.
 
 ---
 
 ## 🚀 Future Scope
 
 - Digital movie tickets with QR codes.
-- Booking history and cancellation management.
-- Admin dashboard for managing movies, cinemas, and shows.
+- Booking cancellation and refund management.
 - Improved group booking and participant confirmation.
 - Enhanced movie recommendation options.
 - Notifications for booking confirmation and updates.
