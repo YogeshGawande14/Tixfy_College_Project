@@ -248,13 +248,13 @@ getOwnerBookings: () => request('/owner/bookings')
 
 | Task | Area | Status |
 |---|---|---|
-| Task001 | Update README.md | ⏳ Pending |
-| Task002 | Update Architecture_and_Workflow.md | ⏳ Pending |
-| Task003 | Update Module_Specifications.md | ⏳ Pending |
-| Task004 | Update Requirements.md | ⏳ Pending |
-| Task005 | Update Database_Design.md | ⏳ Pending |
-| Task006 | Update Tixify_ERD.mmd | ⏳ Pending |
-| Task007 | Update Activity2_Project_Scope.md | ⏳ Pending |
+| Task001 | Update README.md | ✅ Done |
+| Task002 | Update Architecture_and_Workflow.md | ✅ Done |
+| Task003 | Update Module_Specifications.md | ✅ Done |
+| Task004 | Update Requirements.md | ✅ Done |
+| Task005 | Update Database_Design.md | ✅ Done |
+| Task006 | Update Tixify_ERD.mmd | ✅ Done |
+| Task007 | Update Activity2_Project_Scope.md | ✅ Done |
 | Task008 | Add React Router | ⏳ Pending |
 | Task009 | Split App.jsx into pages | ⏳ Pending |
 | Task010 | Create My Bookings page | ⏳ Pending |
