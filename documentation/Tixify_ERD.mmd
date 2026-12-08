@@ -5,6 +5,7 @@ erDiagram
     MOVIES ||--o{ SHOWS : scheduled_for
     SCREENS ||--o{ SHOWS : hosts
     USERS ||--o{ BOOKINGS : makes
+    USERS ||--o{ THEATERS : owns
     SHOWS ||--o{ BOOKINGS : booked_for
     BOOKINGS ||--o{ BOOKING_SEATS : includes
     SEATS ||--o{ BOOKING_SEATS : assigned_to
@@ -20,6 +21,7 @@ erDiagram
         varchar email
         varchar password
         varchar phone
+        varchar role
         datetime created_at
     }
     MOVIES {
@@ -38,6 +40,7 @@ erDiagram
         varchar name
         varchar address
         int city_id FK
+        int owner_id FK
     }
     SCREENS {
         int screen_id PK
