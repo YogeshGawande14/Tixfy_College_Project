@@ -83,34 +83,87 @@ flowchart LR
     DInviteCheck -- Yes --> DMember --> DMessage --> DAccess --> DStore --> DEnd
 ```
 
-**Note:** Temporary seat holds and friends discussions are part of the proposed updated scope. Confirm implementation status before describing them as completed features.
+**Note:** Temporary seat holds, friends discussions, and CrowdSense are part of the proposed updated scope. Confirm implementation status before describing them as completed features.
+
+### Admin workflow
+
+```mermaid
+flowchart LR
+    subgraph ADMIN[ADMIN]
+        direction TB
+        AStart([START])
+        ALogin[Log in as Admin]
+        ADash[Open Admin Dashboard]
+        AManage[Manage Users, Movies, or Theatres]
+        AEnd([END])
+    end
+
+    subgraph SYSTEM[TIXIFY SYSTEM]
+        direction TB
+        AVerify[Verify Admin credentials and role]
+        ASave[Update users, movies, or theatres in MySQL]
+        AConfirm[Display updated records]
+    end
+
+    AStart --> ALogin --> AVerify --> ADash --> AManage --> ASave --> AConfirm --> AEnd
+```
+
+### Theatre Owner workflow
+
+```mermaid
+flowchart LR
+    subgraph OWNER[THEATRE OWNER]
+        direction TB
+        OStart([START])
+        OLogin[Log in as Theatre Owner]
+        ODash[Open Owner Dashboard]
+        OManage[Manage Theatre, Screens, or Shows]
+        OBookings[View Theatre Bookings]
+        OEnd([END])
+    end
+
+    subgraph SYSTEM[TIXIFY SYSTEM]
+        direction TB
+        OVerify[Verify Owner credentials and role]
+        OSave[Save theatre, screen, or show changes in MySQL]
+        OLoadBookings[Fetch bookings for owner's theatre]
+    end
+
+    OStart --> OLogin --> OVerify --> ODash --> OManage --> OSave --> OBookings --> OLoadBookings --> OEnd
+```
 
 ## Main modules
 
-1. **User Authentication and Management** — customer and administrator accounts.
+1. **User Authentication and Management** — customer, administrator, and theatre owner accounts (`CUSTOMER`, `ADMIN`, `OWNER`).
 2. **Movie Discovery and Management** — movie browsing, search, filters, and catalog management.
 3. **Theater and Show Management** — cities, theaters, screens, seats, and showtimes.
 4. **Interactive Seat Selection** — view and choose seats; temporary seat holds are proposed.
-5. **Booking and Ticket Confirmation** — bookings, receipts, ticket PDFs, and optional email.
-6. **Friends Movie Discussion** — private movie discussions, invitations, and messages; proposed in the updated scope.
+5. **Booking and Ticket Confirmation** — bookings, receipts, booking history (View My Bookings), ticket PDFs, and optional email.
+6. **Friends Movie Discussion & Group Booking** — private movie discussions, invitations, messages, and group booking; proposed in the updated scope.
+7. **Smart Show Recommendations & CrowdSense** — alternative show finder and estimated crowd occupancy levels (Low, Medium, High).
+8. **Admin Module** — admin login, manage all users, manage all movies, and manage all theatres.
+9. **Theatre Owner Module** — owner login, manage own theatre info, manage screens and seats, manage shows, and view bookings for their theatre.
 
 ## Technology
 
-- Frontend: HTML, CSS, JavaScript
+- Frontend: React, JavaScript
 - Backend: Java 21 and Spring Boot REST API
 - Database: MySQL
 - Local API default: `http://localhost:8081/api`
 
+## Diagrams
+
+- ![Use Case Diagram](Use%20Case.png)
+- ![ER Diagram](ER%20Diagram.png)
+- ![Table Structure](Table%20Structure.png)
+
 ## Documentation
 
-- [Pre-development synopsis](docs/SYNOPSIS.md)
-- [Updated scope and requirements](docs/REQUIREMENTS.md)
-- [System design](docs/SYSTEM-DESIGN.md)
-- [Database ERD](docs/DATABASE-ERD.md)
-- [API reference](docs/API.md)
-- [Setup guide](docs/SETUP.md)
-- [Verification plan](docs/TEST-PLAN.md)
-- [Project plan](docs/PROJECT-PLAN.md)
+- [Requirements](Requirements.md)
+- [Module Specifications](Module_Specifications.md)
+- [Database Design](Database_Design.md)
+- [Tixify ERD (Mermaid)](Tixify_ERD.mmd)
+- [Activity 2 Project Scope](Activity2_Project_Scope.md)
 
 ## Project status
 
