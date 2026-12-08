@@ -15,6 +15,18 @@ These are target requirements based on the submitted college scope; they are not
 - FR-10: Provide booking history according to implemented access rules.
 - FR-11: Persist records in MySQL.
 - FR-12: Validate API requests and return documented responses/errors.
+- FR-13: Admin can log in separately from customers.
+- FR-14: Admin can view and manage all users.
+- FR-15: Admin can add, edit and delete movies.
+- FR-16: Admin can add, edit and delete theatres.
+- FR-17: Theatre Owner can log in.
+- FR-18: Owner can update their own theatre info.
+- FR-19: Owner can manage screens and seats.
+- FR-20: Owner can add and edit shows.
+- FR-21: Owner can view bookings made for their theatre.
+- FR-22: Customer can view their own booking history.
+- FR-23: Customers can create movie discussions, invite friends, vote on movies, and proceed to group booking.
+- FR-24: System can display CrowdSense occupancy levels (Low, Medium, High) and suggest alternative shows when a show is unavailable.
 
 ## Non-functional requirements
 - Usability: seat states and navigation should be understandable.
