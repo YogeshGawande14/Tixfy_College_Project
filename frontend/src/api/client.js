@@ -36,6 +36,26 @@ export const api = {
   login: (data) => request('/users/login', json('POST', data)),
   createBooking: (data) => request('/bookings', json('POST', data)),
   bookingReceipt: (id, userId) => request(`/bookings/${id}/receipt?userId=${encodeURIComponent(userId)}`),
+  getMyBookings: (userId) => request(`/bookings/user/${encodeURIComponent(userId)}`),
+
+  // Admin
+  adminLogin: (data) => request('/admin/login', json('POST', data)),
+  getUsers: () => request('/admin/users'),
+  deleteUser: (id) => request(`/admin/users/${id}`, { method: 'DELETE' }),
+  addMovie: (data) => request('/admin/movies', json('POST', data)),
+  updateMovie: (id, data) => request(`/admin/movies/${id}`, json('PUT', data)),
+  deleteMovie: (id) => request(`/admin/movies/${id}`, { method: 'DELETE' }),
+  addTheater: (data) => request('/admin/theaters', json('POST', data)),
+  updateTheater: (id, data) => request(`/admin/theaters/${id}`, json('PUT', data)),
+  deleteTheater: (id) => request(`/admin/theaters/${id}`, { method: 'DELETE' }),
+
+  // Theatre Owner
+  ownerLogin: (data) => request('/owner/login', json('POST', data)),
+  updateOwnerTheater: (id, data) => request(`/owner/theater/${id}`, json('PUT', data)),
+  addScreen: (data) => request('/owner/screens', json('POST', data)),
+  getOwnerShows: () => request('/owner/shows'),
+  addShow: (data) => request('/owner/shows', json('POST', data)),
+  getOwnerBookings: () => request('/owner/bookings'),
 };
 
 export const API_BASE_URL = baseUrl;
