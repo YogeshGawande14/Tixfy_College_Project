@@ -255,11 +255,11 @@ getOwnerBookings: () => request('/owner/bookings')
 | Task005 | Update Database_Design.md | ✅ Done |
 | Task006 | Update Tixify_ERD.mmd | ✅ Done |
 | Task007 | Update Activity2_Project_Scope.md | ✅ Done |
-| Task008 | Add React Router | ⏳ Pending |
-| Task009 | Split App.jsx into pages | ⏳ Pending |
-| Task010 | Create My Bookings page | ⏳ Pending |
-| Task011 | Add City + Theatre selection step | ⏳ Pending |
-| Task012 | Create Admin pages | ⏳ Pending |
-| Task013 | Create Theatre Owner pages | ⏳ Pending |
-| Task014 | Create shared components | ⏳ Pending |
-| Task015 | Update client.js with new API calls | ⏳ Pending |
+| Task008 | Add React Router | ✅ Done |
+| Task009 | Split App.jsx into pages | ✅ Done |
+| Task010 | Create My Bookings page | ✅ Done |
+| Task011 | Add City + Theatre selection step | ✅ Done |
+| Task012 | Create Admin pages | ✅ Done |
+| Task013 | Create Theatre Owner pages | ✅ Done |
+| Task014 | Create shared components | ✅ Done |
+| Task015 | Update client.js with new API calls | ✅ Done |
