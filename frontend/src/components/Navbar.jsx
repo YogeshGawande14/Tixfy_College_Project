@@ -16,7 +16,7 @@ export default function Navbar({ cityLabel = 'Your city' }) {
       </nav>
       <div className="top-actions">
         <span className="location"><MapPin size={15} /> {cityLabel}</span>
-        <a className="outline-btn" href="/#account">Sign in</a>
+        <Link className="outline-btn" to="/login">Sign in</Link>
       </div>
     </header>
   );

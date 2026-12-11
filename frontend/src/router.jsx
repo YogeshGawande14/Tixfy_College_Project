@@ -1,5 +1,9 @@
 import { createBrowserRouter } from 'react-router-dom';
-import App from './pages/App.jsx';
+import HomePage from './pages/HomePage.jsx';
+import LoginPage from './pages/LoginPage.jsx';
+import MovieDetailPage from './pages/MovieDetailPage.jsx';
+import SeatSelectionPage from './pages/SeatSelectionPage.jsx';
+import BookingConfirmPage from './pages/BookingConfirmPage.jsx';
 import MyBookingsPage from './pages/MyBookingsPage.jsx';
 import AdminLoginPage from './pages/admin/AdminLoginPage.jsx';
 import AdminDashboard from './pages/admin/AdminDashboard.jsx';
@@ -14,7 +18,11 @@ import ViewBookings from './pages/owner/ViewBookings.jsx';
 
 /** Central route map for Customer, Admin, and Theatre Owner pages. */
 export const router = createBrowserRouter([
-  { path: '/', element: <App /> },
+  { path: '/', element: <HomePage /> },
+  { path: '/login', element: <LoginPage /> },
+  { path: '/movies/:id', element: <MovieDetailPage /> },
+  { path: '/shows/:showId/seats', element: <SeatSelectionPage /> },
+  { path: '/booking/confirm', element: <BookingConfirmPage /> },
   { path: '/my-bookings', element: <MyBookingsPage /> },
 
   { path: '/admin/login', element: <AdminLoginPage /> },
