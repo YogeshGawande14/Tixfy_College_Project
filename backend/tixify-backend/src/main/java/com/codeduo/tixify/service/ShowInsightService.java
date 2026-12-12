@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -57,18 +58,18 @@ public class ShowInsightService {
 
         String level = occupancyPercent <= 30 ? "LOW" : (occupancyPercent <= 70 ? "MEDIUM" : "HIGH");
 
-        return Map.of(
-                "showId", show.getId(),
-                "theaterName", show.getScreen().getTheater().getName(),
-                "cityName", show.getScreen().getTheater().getCity().getName(),
-                "showDate", show.getShowDate().toString(),
-                "startTime", show.getStartTime().toString(),
-                "ticketPrice", show.getTicketPrice(),
-                "totalSeats", totalSeats,
-                "bookedSeats", bookedSeats,
-                "availableSeats", availableSeats,
-                "occupancyPercent", occupancyPercent,
-                "level", level
-        );
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("showId", show.getId());
+        result.put("theaterName", show.getScreen().getTheater().getName());
+        result.put("cityName", show.getScreen().getTheater().getCity().getName());
+        result.put("showDate", show.getShowDate().toString());
+        result.put("startTime", show.getStartTime().toString());
+        result.put("ticketPrice", show.getTicketPrice());
+        result.put("totalSeats", totalSeats);
+        result.put("bookedSeats", bookedSeats);
+        result.put("availableSeats", availableSeats);
+        result.put("occupancyPercent", occupancyPercent);
+        result.put("level", level);
+        return result;
     }
 }
