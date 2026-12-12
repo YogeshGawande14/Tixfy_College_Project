@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { CalendarDays, LoaderCircle, MapPin } from 'lucide-react';
+import { CalendarDays, LoaderCircle, MapPin, Users } from 'lucide-react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import Navbar from '../components/Navbar.jsx';
 
-/** Movie detail page with City -> Theatre -> Show selection flow (Task011). */
+/** Movie detail page with City -> Theatre -> Show selection, CrowdSense, and Alternative Shows. */
 export default function MovieDetailPage() {
   const { id } = useParams();
   const { state } = useLocation();
@@ -16,6 +16,8 @@ export default function MovieDetailPage() {
   const [theaters, setTheaters] = useState([]);
   const [selectedTheaterId, setSelectedTheaterId] = useState('');
   const [shows, setShows] = useState([]);
+  const [crowdMap, setCrowdMap] = useState({});
+  const [alternatives, setAlternatives] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -25,10 +27,18 @@ export default function MovieDetailPage() {
       api.cities(),
       api.showsForMovie(id),
     ])
-      .then(([m, cityList, showList]) => {
+      .then(async ([m, cityList, showList]) => {
         setMovie(m);
         setCities(Array.isArray(cityList) ? cityList : []);
-        setShows(Array.isArray(showList) ? showList : []);
+        const validShows = Array.isArray(showList) ? showList : [];
+        setShows(validShows);
+
+        const entries = await Promise.all(
+          validShows.map((s) =>
+            api.crowdSense(s.id).then((c) => [s.id, c]).catch(() => [s.id, null]),
+          ),
+        );
+        setCrowdMap(Object.fromEntries(entries));
       })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
@@ -42,6 +52,15 @@ export default function MovieDetailPage() {
     try {
       const list = await api.theatersForCity(cityId);
       setTheaters(Array.isArray(list) ? list : []);
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
+  async function showAlternatives(showId) {
+    try {
+      const list = await api.alternativeShows(showId);
+      setAlternatives(Array.isArray(list) ? list : []);
     } catch (e) {
       setError(e.message);
     }
@@ -100,19 +119,58 @@ export default function MovieDetailPage() {
             <h3>3. Choose a showtime</h3>
             {filteredShows.length ? (
               <div className="show-list">
-                {filteredShows.map((s) => (
-                  <button
-                    key={s.id}
-                    className="show-chip"
-                    onClick={() => navigate(`/shows/${s.id}/seats`, { state: { movie, show: s } })}
-                  >
-                    <CalendarDays size={15} />
-                    <span>{s.showDate || 'Date TBA'}<b>{s.startTime || 'Time TBA'}</b></span>
-                  </button>
-                ))}
+                {filteredShows.map((s) => {
+                  const crowd = crowdMap[s.id];
+                  return (
+                    <div key={s.id}>
+                      <button
+                        className="show-chip"
+                        onClick={() => navigate(`/shows/${s.id}/seats`, { state: { movie, show: s } })}
+                      >
+                        <CalendarDays size={15} />
+                        <span>
+                          {s.showDate || 'Date TBA'}<b>{s.startTime || 'Time TBA'}</b>
+                          {crowd && (
+                            <small>
+                              <Users size={12} /> CrowdSense: {crowd.level} ({crowd.occupancyPercent}%)
+                            </small>
+                          )}
+                        </span>
+                      </button>
+                      <button type="button" className="text-btn" onClick={() => showAlternatives(s.id)}>
+                        Find alternatives
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             ) : (
               <p className="muted">No showtimes available for this selection.</p>
+            )}
+
+            {alternatives.length > 0 && (
+              <div className="section">
+                <h3>Alternative Shows Available</h3>
+                <div className="movie-grid">
+                  {alternatives.map((alt) => (
+                    <article className="movie-card" key={alt.showId}>
+                      <div className="movie-info">
+                        <h3>{alt.theaterName}</h3>
+                        <span>{alt.cityName} · {alt.showDate} · {alt.startTime}</span>
+                        <p className="muted">
+                          ₹{alt.ticketPrice} · {alt.availableSeats} seats left · Crowd: {alt.level} ({alt.occupancyPercent}%)
+                        </p>
+                        <button
+                          className="primary-btn"
+                          onClick={() => navigate(`/shows/${alt.showId}/seats`, { state: { movie, show: { id: alt.showId, showDate: alt.showDate, startTime: alt.startTime } } })}
+                        >
+                          Select seats
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </div>
             )}
           </>
         )}
