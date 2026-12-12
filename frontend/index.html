@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Tixify</title>
-      <link rel="stylesheet" href="css/style.css?v=city-showcase-20261021" />
+      <link rel="stylesheet" href="css/style.css?v=live-crowd-recommendations" />
   </head>
   <body class="page-home">
     <!-- NAVBAR -->
@@ -65,6 +65,14 @@
 
     <section class="home-spotlight container" id="home-spotlight" aria-label="Tixify spotlight" hidden></section>
 
+    <section class="home-interest-panel container" aria-labelledby="interest-title">
+      <div class="interest-heading"><div><p class="eyebrow">MAKE IT YOURS</p><h2 id="interest-title">Pick your interests</h2><p>Choose genres and languages to personalize your movie picks.</p></div><button type="button" class="btn btn-sm btn-outline" id="clear-interests">Clear</button></div>
+      <div class="interest-group"><strong>Genres</strong><div class="interest-options" id="interest-genres" aria-label="Choose genres"></div></div>
+      <div class="interest-group"><strong>Languages</strong><div class="interest-options" id="interest-languages" aria-label="Choose languages"></div></div>
+    </section>
+
+
+
     <!-- MOVIES SECTION -->
     <div class="container">
       <div class="home-section-heading"><div><p class="eyebrow">ON THE BIG SCREEN</p><h2 class="section-title" id="home-movies-title">Now showing</h2></div><a class="home-see-all" href="pages/movies.html">Explore all movies <span aria-hidden="true">↗</span></a></div>
@@ -73,8 +81,14 @@
     </div>
     <div class="container home-language-sections" id="home-language-sections"></div>
 
-    <script src="js/api.js"></script>
+<section class="container home-recommendations" id="home-recommendations" aria-labelledby="recommendations-title" hidden>
+      <div class="home-section-heading"><div><p class="eyebrow">PICKED FOR YOU</p><h2 class="section-title" id="recommendations-title">Recommended For You</h2><p class="recommendation-hint" id="recommendation-hint"></p></div></div>
+      <div class="grid grid-4" id="recommendations-grid"></div>
+    </section>
+
+    <script src="js/api.js?v=live-crowd-recommendations"></script>
     <script src="js/utils.js"></script>
+    <script src="js/recommendations.js?v=movie-interests"></script>
     <script>
       let allMovies = [];
       let selectedCity = null;
@@ -203,6 +217,7 @@
         showLoading("movies-grid");
         try {
           allMovies = await MovieAPI.getAll();
+          await syncUserBookingInterests();
           await refreshCityMovies();
         } catch (e) {
           showEmpty(
@@ -258,6 +273,44 @@
         });
       }
 
+      async function syncUserBookingInterests() {
+        const user = getLoggedInUser();
+        if (!user?.id) return;
+        try { TixifyRecommendations.syncBookings(await BookingAPI.getByUser(user.id)); }
+        catch { /* Keep local preferences available if booking history is temporarily unavailable. */ }
+      }
+
+      function renderInterestPicker(movies) {
+        const genres = [...new Set(movies.flatMap(movie => String(movie.genre || '').split(/[,/|]/).map(value => value.trim()).filter(Boolean)))].sort((a, b) => a.localeCompare(b));
+        const languages = [...new Set(movies.map(movie => String(movie.language || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+        const renderOptions = (type, values, rootId, labelFor) => {
+          const root = document.getElementById(rootId);
+          root.innerHTML = values.length ? values.map(value => {
+            const active = TixifyRecommendations.getSelected(type).some(selected => selected.toLocaleLowerCase() === value.toLocaleLowerCase());
+            return `<button type="button" class="interest-chip${active ? ' is-active' : ''}" data-interest-type="${type}" data-interest-value="${escapeHtml(value)}" aria-pressed="${active}">${escapeHtml(labelFor(value))}</button>`;
+          }).join('') : '<span class="interest-empty">Add movies to see choices here.</span>';
+        };
+        renderOptions('genres', genres, 'interest-genres', value => value);
+        renderOptions('languages', languages, 'interest-languages', languageLabel);
+        document.querySelectorAll('[data-interest-type]').forEach(button => button.addEventListener('click', () => {
+          TixifyRecommendations.toggle(button.dataset.interestType, button.dataset.interestValue);
+          renderInterestPicker(allMovies);
+          renderRecommendations(allMovies);
+        }));
+      }
+
+      function renderRecommendations(movies) {
+        const section = document.getElementById('home-recommendations');
+        const grid = document.getElementById('recommendations-grid');
+        const picks = TixifyRecommendations.rank(movies, null, 8);
+        section.hidden = picks.length === 0;
+        if (!picks.length) return;
+        document.getElementById('recommendation-hint').textContent = TixifyRecommendations.hasTaste()
+          ? 'Based on your selected interests and the movies you have viewed or booked.'
+          : 'Choose a genre or language above to make these picks more personal.';
+        grid.innerHTML = picks.map(movieCardMarkup).join('');
+        bindPosterFallbacks(grid);
+      }
       async function refreshCityMovies() {
         try {
           cityMovieIds = selectedCity ? new Set((await ShowAPI.getUpcomingByCity(selectedCity.id)).map((show) => show.movie?.id).filter(Boolean)) : null;
@@ -271,6 +324,8 @@
         const title = document.getElementById("home-movies-title");
         if (title) title.textContent = hasNoCityShows ? `Explore movies · no upcoming shows in ${selectedCity.name}` : selectedCity ? `Now showing in ${selectedCity.name}` : "Now showing";
         renderFeaturedMovie(availableMovies[0] || allMovies[0]);
+renderInterestPicker(allMovies);
+        renderRecommendations(availableMovies);
         renderHomeLanguageFilters(availableMovies);
         renderMovies(homeLanguage ? availableMovies.filter((movie) => movie.language === homeLanguage) : availableMovies);
         renderLanguageSections(availableMovies);
@@ -353,13 +408,26 @@
         );
         const languageSections = document.getElementById("home-language-sections");
         const spotlight = document.getElementById("home-spotlight");
-        languageSections.hidden = Boolean(q);
+languageSections.hidden = Boolean(q);
+        document.getElementById("home-recommendations").hidden = Boolean(q);
         spotlight.hidden = Boolean(q) || !spotlightMovies.length;
         if (title) title.textContent = q ? `Search results · ${filtered.length}` : selectedCity ? `Now showing in ${selectedCity.name}` : "Now showing";
         renderMovies(filtered);
         if (shouldScroll) document.getElementById("movies-grid").scrollIntoView({ behavior: "smooth", block: "start" });
       }
 
+      document.addEventListener("click", (event) => {
+        const link = event.target.closest('a[href*="movie-detail.html"]');
+        if (!link) return;
+        const id = new URL(link.href, window.location.href).searchParams.get("id");
+        const movie = allMovies.find(item => String(item.id) === String(id));
+        if (movie) TixifyRecommendations.trackViewed(movie);
+      });
+      document.getElementById("clear-interests").addEventListener("click", () => {
+        TixifyRecommendations.clear();
+        renderInterestPicker(allMovies);
+        renderRecommendations(allMovies);
+      });
       loadCities();
       loadMovies();
     </script>

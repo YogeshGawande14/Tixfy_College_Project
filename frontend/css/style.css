@@ -1356,3 +1356,44 @@ h1, h2, h3, h4, .logo { font-family: "Plus Jakarta Sans", Inter, ui-sans-serif, 
   .home-section-heading .home-see-all { font-size:.72rem; }
   .home-poster-rail { grid-auto-columns:minmax(145px,44vw); }
 }
+
+/* Live show occupancy and movie-interest recommendations */
+.crowd-badge {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    margin-top: .55rem;
+    padding: .38rem .7rem;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-size: .76rem;
+    font-weight: 700;
+    line-height: 1.25;
+}
+.crowd-low { color: #9fe1bc; background: rgba(44, 158, 97, .14); border-color: rgba(79, 190, 128, .28); }
+.crowd-moderate { color: #f2cf75; background: rgba(203, 145, 35, .14); border-color: rgba(232, 177, 67, .3); }
+.crowd-high { color: #ff9caa; background: rgba(222, 55, 78, .14); border-color: rgba(255, 85, 112, .32); }
+.crowd-full { color: #d1d2d8; background: rgba(144, 148, 160, .16); border-color: rgba(170, 174, 184, .28); }
+.crowd-loading, .crowd-unavailable { color: var(--text-muted); background: rgba(255, 255, 255, .045); border-color: rgba(255, 255, 255, .09); }
+#seat-crowd-status { margin: .55rem 0 1rem; }
+.home-interest-panel { margin-top: 2.5rem; margin-bottom: 2.2rem; padding: clamp(1rem, 2.5vw, 1.6rem); border: 1px solid rgba(255,255,255,.09); border-radius: 20px; background: linear-gradient(140deg, rgba(31,32,39,.92), rgba(23,24,29,.82)); }
+.interest-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; margin-bottom:1rem; }
+.interest-heading h2 { margin:0 0 .3rem; font-size:1.3rem; }
+.interest-heading p:not(.eyebrow) { margin:0; color:var(--text-muted); font-size:.9rem; }
+.interest-heading .eyebrow { margin:0 0 .35rem; }
+.interest-group { display:grid; grid-template-columns:6rem minmax(0,1fr); gap:.7rem; align-items:start; margin-top:.8rem; }
+.interest-group > strong { padding-top:.48rem; color:var(--text-muted); font-size:.82rem; }
+.interest-options { display:flex; flex-wrap:wrap; gap:.45rem; }
+.interest-chip { padding:.43rem .72rem; border:1px solid rgba(255,255,255,.12); border-radius:999px; background:rgba(255,255,255,.035); color:var(--text-muted); cursor:pointer; font:inherit; font-size:.8rem; transition:background .16s ease,border-color .16s ease,color .16s ease; }
+.interest-chip:hover { border-color:rgba(255,71,98,.55); color:#fff; }
+.interest-chip.is-active { border-color:rgba(255,71,98,.7); background:rgba(255,71,98,.16); color:#fff; }
+.interest-empty, .recommendation-hint { color:var(--text-muted); font-size:.85rem; }
+.home-recommendations { margin-top:2.4rem; margin-bottom:2.4rem; }
+.home-recommendations .recommendation-hint { margin:.45rem 0 0; }
+.more-like-this { margin:2rem 0 2.5rem; }
+.more-like-this .movie-card { min-width:0; }
+@media (max-width:640px) {
+    .interest-group { grid-template-columns:1fr; gap:.35rem; }
+    .interest-group > strong { padding-top:0; }
+    .interest-heading { align-items:center; }
+}

@@ -115,7 +115,8 @@ const ShowAPI = {
     getById: (id) => apiGet(`/shows/${id}`),
     getByMovie: (movieId) => apiGet(`/shows/movie/${movieId}`),
     getByMovieAndDate: (movieId, date) => apiGet(`/shows/movie/${movieId}/date?date=${date}`),
-    getUpcomingByCity: (cityId) => apiGet(`/shows/city/${encodeURIComponent(cityId)}`)
+    getUpcomingByCity: (cityId) => apiGet(`/shows/city/${encodeURIComponent(cityId)}`),
+    getOccupancy: (showId) => apiGet(`/shows/${encodeURIComponent(showId)}/occupancy`)
 };
 
 // ===== BOOKING APIs =====

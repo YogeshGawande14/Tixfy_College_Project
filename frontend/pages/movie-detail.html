@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Movie - Tixify</title>
-    <link rel="stylesheet" href="../css/style.css?v=city-showcase-20261021">
+    <link rel="stylesheet" href="../css/style.css?v=live-crowd-recommendations">
 </head>
 <body class="page-detail">
 
@@ -25,6 +25,11 @@
             <div class="loading-center"><div class="spinner"></div></div>
         </div>
 
+        <section class="more-like-this" id="more-like-this" aria-labelledby="more-like-this-title" hidden>
+            <div class="home-section-heading"><div><p class="eyebrow">KEEP EXPLORING</p><h2 class="section-title" id="more-like-this-title">More Like This</h2></div></div>
+            <div class="grid grid-4" id="more-like-this-grid"></div>
+        </section>
+
         <!-- Shows -->
         <div class="show-browser-heading"><div><p class="eyebrow">PLAN YOUR VISIT</p><h2 class="section-title">Showtimes near you</h2></div><div class="show-browser-filters"><label for="show-city-filter">City</label><div id="show-city-filter"></div><label for="show-date-filter">Date</label><input type="date" id="show-date-filter"><button type="button" class="btn btn-sm btn-outline" id="clear-show-date">All dates</button></div></div>
         <div id="shows-list" style="display:flex; flex-direction:column; gap:1rem;"></div>
@@ -35,6 +40,7 @@
         <div class="modal" style="max-width:650px;">
             <button class="modal-close" onclick="closeModal('seat-modal')">&times;</button>
             <h2 id="seat-modal-title">Select Seats</h2>
+            <p id="seat-crowd-status" class="crowd-badge crowd-loading" aria-live="polite">Checking live crowd…</p>
             <div class="screen-label" style="text-align:center;">SCREEN</div>
             <div style="display:flex; justify-content:center;"><div class="screen-indicator"></div></div>
             <div class="seat-map" id="seat-map"></div>
@@ -51,12 +57,15 @@
         </div>
     </div>
 
-    <script src="../js/api.js"></script>
+    <script src="../js/api.js?v=live-crowd-recommendations"></script>
     <script src="../js/utils.js"></script>
+    <script src="../js/recommendations.js?v=movie-interests"></script>
     <script>
         const params = new URLSearchParams(window.location.search);
         const movieId = params.get('id');
         let currentShow = null;
+        let currentMovie = null;
+        let crowdRefreshTimer = null;
         let movieShows = [];
         const showById = new Map();
         let selectedShowCityId = "";
@@ -68,6 +77,7 @@
             if (!movieId) { showToast('No movie ID', 'error'); return; }
             try {
                 const movie = await MovieAPI.getById(movieId);
+                currentMovie = movie;
                 document.title = `${movie.title} - Tixify`;
                 document.getElementById('movie-detail').innerHTML = `
                     <div class="movie-poster-frame">
@@ -92,6 +102,8 @@
                     frame.classList.add('is-missing');
                     frame.textContent = '🎬';
                 }, { once: true });
+                TixifyRecommendations.trackViewed(movie);
+                loadMoreLikeThis(movie);
                 loadShows();
             } catch (e) {
                 document.getElementById('movie-detail').innerHTML = '<div class="empty-state"><p>Movie not found</p></div>';
@@ -128,7 +140,63 @@
             return String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
         }
 
+        async function loadMoreLikeThis(movie) {
+            try {
+                const user = getLoggedInUser();
+                if (user?.id) TixifyRecommendations.syncBookings(await BookingAPI.getByUser(user.id));
+                const movies = await MovieAPI.getAll();
+                const picks = TixifyRecommendations.rank(movies, movie.id, 4);
+                const section = document.getElementById('more-like-this');
+                const grid = document.getElementById('more-like-this-grid');
+                section.hidden = picks.length === 0;
+                grid.innerHTML = picks.map(item => `
+                    <a href="movie-detail.html?id=${encodeURIComponent(item.id)}" class="card movie-card">
+                        <div class="movie-card-poster">${item.posterUrl ? `<img src="${escapeHtml(item.posterUrl)}" alt="${escapeHtml(item.title)} poster" loading="lazy">` : '<span class="poster-placeholder" aria-hidden="true">✦</span>'}</div>
+                        <div class="card-body movie-card-body"><h3>${escapeHtml(item.title)}</h3><div class="movie-card-badges">${item.genre ? `<span class="badge badge-genre">${escapeHtml(item.genre)}</span>` : ''}${item.language ? `<span class="badge badge-lang">${escapeHtml(item.language)}</span>` : ''}</div></div>
+                    </a>`).join('');
+                grid.querySelectorAll('img').forEach(image => image.addEventListener('error', () => {
+                    image.remove();
+                    image.parentElement.classList.add('is-missing');
+                }, { once: true }));
+            } catch {
+                document.getElementById('more-like-this').hidden = true;
+            }
+        }
+
+        function renderCrowdStatus(target, occupancy) {
+            if (!target?.isConnected) return;
+            if (!occupancy || occupancy.totalSeats <= 0) {
+                target.className = 'crowd-badge crowd-unavailable';
+                target.textContent = 'Crowd data unavailable';
+                return;
+            }
+            const percentage = Number(occupancy.occupancyPercentage || 0);
+            const percentLabel = `${Number.isInteger(percentage) ? percentage : percentage.toFixed(1)}%`;
+            const level = occupancy.crowdLevel;
+            const messages = {
+                LOW: `Low Crowd (${percentLabel} Full - Plenty of seats)`,
+                MODERATE: `Moderate Crowd (${percentLabel} Full)`,
+                HIGH: `High Crowd (${percentLabel} Full - Filling Fast)`,
+                FULL: 'Housefull'
+            };
+            target.className = `crowd-badge crowd-${String(level || 'unavailable').toLowerCase()}`;
+            target.textContent = messages[level] || 'Crowd data unavailable';
+        }
+
+        async function loadCrowdStatus(showId, target) {
+            if (!target) return;
+            target.className = 'crowd-badge crowd-loading';
+            target.textContent = 'Checking live crowd…';
+            try { renderCrowdStatus(target, await ShowAPI.getOccupancy(showId)); }
+            catch { renderCrowdStatus(target, null); }
+        }
+
+        function stopCrowdRefresh() {
+            if (crowdRefreshTimer) clearInterval(crowdRefreshTimer);
+            crowdRefreshTimer = null;
+        }
         function renderFilteredShows() {
+                stopCrowdRefresh();
                 const cityId = selectedShowCityId;
                 const date = document.getElementById('show-date-filter').value;
                 const localNow = new Date();
@@ -151,6 +219,7 @@
                             <h4>🎥 ${escapeHtml(s.screen?.theater?.name || 'Theater')} - ${escapeHtml(s.screen?.name || 'Screen')}</h4>
                             <p>📅 ${escapeHtml(s.showDate)} &nbsp; 🕐 ${escapeHtml(s.startTime)}${s.endTime ? ' - ' + escapeHtml(s.endTime) : ''}</p>
                             <p style="font-size:0.8rem; color:var(--text-muted);">${escapeHtml(s.screen?.theater?.city?.name || '')} · ${escapeHtml(s.screen?.theater?.address || '')}</p>
+                            <span class="crowd-badge crowd-loading" data-show-occupancy="${escapeHtml(s.id)}" aria-live="polite">Checking live crowd…</span>
                         </div>
                         <div class="show-meta">
                             <div class="price">₹${escapeHtml(s.ticketPrice || 0)}</div>
@@ -159,6 +228,8 @@
                     </div>
                 `;
                 }).join('');
+                shows.forEach(show => loadCrowdStatus(show.id, document.querySelector(`[data-show-occupancy="${show.id}"]`)));
+                crowdRefreshTimer = setInterval(() => shows.forEach(show => loadCrowdStatus(show.id, document.querySelector(`[data-show-occupancy="${show.id}"]`))), 30000);
                 document.querySelectorAll('[data-show-id]').forEach(button => button.addEventListener('click', () => selectShow(showById.get(Number(button.dataset.showId)))));
         }
 
@@ -173,6 +244,10 @@
             selectedSeatIds = [];
             document.getElementById('seat-modal-title').textContent = `${show.screen?.name || 'Screen'} — ${show.showDate} ${show.startTime}`;
             openModal('seat-modal');
+            stopCrowdRefresh();
+            const seatCrowd = document.getElementById('seat-crowd-status');
+            loadCrowdStatus(show.id, seatCrowd);
+            crowdRefreshTimer = setInterval(() => loadCrowdStatus(show.id, seatCrowd), 30000);
             showLoading('seat-map');
 
             try {
@@ -276,6 +351,7 @@
                     seatIds: selectedSeatIds
                 });
                 if (!booking?.id) throw new Error('Booking was created but no receipt reference was returned. Check My Bookings.');
+                TixifyRecommendations.trackBooking({ id: booking.id, show: { movie: currentMovie } });
                 window.location.href = `receipt.html?id=${encodeURIComponent(booking.id)}`;
             } catch (e) {
                 confirmButton.disabled = false;
@@ -283,6 +359,13 @@
                 showToast(e.message, 'error');
             }
         }
+
+        document.getElementById('seat-modal').addEventListener('click', event => {
+            if (event.target.id === 'seat-modal' || event.target.closest('.modal-close')) {
+                stopCrowdRefresh();
+                renderFilteredShows();
+            }
+        });
 
         loadMovie();
     </script>
