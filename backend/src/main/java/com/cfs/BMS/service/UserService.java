@@ -5,35 +5,34 @@ import com.cfs.BMS.dto.UserRequest;
 import com.cfs.BMS.entity.User;
 import com.cfs.BMS.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
 public class UserService {
 
     private final UserRepository userRepository;
+    private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
-
-    //register
-
-    public User register(UserRequest request)
-    {
-        if(userRepository.existsByEmail(request.getEmail()))
-        {
-            throw new RuntimeException("Email already exists: "+request.getEmail());
+    public User register(UserRequest request) {
+        validateCredentials(request);
+        String email = normalizeEmail(request.getEmail());
+        if (userRepository.existsByEmail(email)) {
+            throw new RuntimeException("An account with this email already exists.");
         }
 
-        User user=User.builder()
-                .name(request.getName())
-                .email(request.getEmail())
-                .password(request.getPassword())
-                .phone(request.getPhone())
+        User user = User.builder()
+                .name(request.getName().trim())
+                .email(email)
+                .password(passwordEncoder.encode(request.getPassword()))
+                .phone(trimToNull(request.getPhone()))
                 .role("USER")
                 .build();
         return userRepository.save(user);
-
     }
 
     public boolean isAdminSetupAvailable() {
@@ -41,21 +40,19 @@ public class UserService {
     }
 
     public synchronized User registerFirstAdmin(UserRequest request) {
+        validateCredentials(request);
         if (!isAdminSetupAvailable()) {
             throw new RuntimeException("An admin account is already set up.");
         }
-        if (request == null || request.getName() == null || request.getName().isBlank()
-                || request.getEmail() == null || request.getEmail().isBlank()
-                || request.getPassword() == null || request.getPassword().isBlank()) {
-            throw new RuntimeException("Name, email, and password are required.");
-        }
-        String email = request.getEmail().trim();
+
+        String email = normalizeEmail(request.getEmail());
         var existingUser = userRepository.findByEmail(email);
         if (existingUser.isPresent()) {
             User account = existingUser.get();
-            if (!account.getPassword().equals(request.getPassword())) {
-                throw new RuntimeException("An account with this email already exists. Enter its current password to make it the first admin.");
+            if (!passwordMatches(request.getPassword(), account.getPassword())) {
+                throw new RuntimeException("The existing account password is incorrect.");
             }
+            account.setPassword(encodeIfNeeded(account.getPassword()));
             account.setRole("ADMIN");
             if (request.getPhone() != null && !request.getPhone().isBlank()) {
                 account.setPhone(request.getPhone().trim());
@@ -66,45 +63,70 @@ public class UserService {
         User admin = User.builder()
                 .name(request.getName().trim())
                 .email(email)
-                .password(request.getPassword())
-                .phone(request.getPhone())
+                .password(passwordEncoder.encode(request.getPassword()))
+                .phone(trimToNull(request.getPhone()))
                 .role("ADMIN")
                 .build();
         return userRepository.save(admin);
     }
 
-    //login
-
-    public User login(LoginRequest request)
-    {
-        User user=userRepository.findByEmail(request.getEmail())
-                .orElseThrow(()->new RuntimeException("User not found with email: "+request.getEmail()));
-        if(!user.getPassword().equals(request.getPassword()))
-        {
-            throw new RuntimeException("Invalid password");
+    public User login(LoginRequest request) {
+        if (request == null || request.getEmail() == null || request.getEmail().isBlank()
+                || request.getPassword() == null || request.getPassword().isBlank()) {
+            throw new RuntimeException("Email and password are required.");
+        }
+        User user = userRepository.findByEmail(normalizeEmail(request.getEmail()))
+                .orElseThrow(() -> new RuntimeException("Invalid email or password."));
+        if (!passwordMatches(request.getPassword(), user.getPassword())) {
+            throw new RuntimeException("Invalid email or password.");
+        }
+        String upgradedPassword = encodeIfNeeded(user.getPassword());
+        if (!upgradedPassword.equals(user.getPassword())) {
+            user.setPassword(upgradedPassword);
+            user = userRepository.save(user);
         }
         return user;
     }
 
-    public List<User> getAllUser(){
+    public List<User> getAllUser() {
         return userRepository.findAll();
     }
 
-    public User getUserById(Long id)
-    {
+    public User getUserById(Long id) {
         return userRepository.findById(id)
-                .orElseThrow(()->new RuntimeException("User not found with email: "+id));
+                .orElseThrow(() -> new RuntimeException("User not found with id: " + id));
     }
 
+    private void validateCredentials(UserRequest request) {
+        if (request == null || request.getName() == null || request.getName().isBlank()
+                || request.getEmail() == null || request.getEmail().isBlank()
+                || request.getPassword() == null || request.getPassword().isBlank()) {
+            throw new RuntimeException("Name, email, and password are required.");
+        }
+    }
+
+    private boolean passwordMatches(String rawPassword, String storedPassword) {
+        if (rawPassword == null || storedPassword == null) {
+            return false;
+        }
+        return isBcryptHash(storedPassword)
+                ? passwordEncoder.matches(rawPassword, storedPassword)
+                : rawPassword.equals(storedPassword);
+    }
+
+    private String encodeIfNeeded(String storedPassword) {
+        return isBcryptHash(storedPassword) ? storedPassword : passwordEncoder.encode(storedPassword);
+    }
+
+    private boolean isBcryptHash(String value) {
+        return value != null && (value.startsWith("$2a$") || value.startsWith("$2b$") || value.startsWith("$2y$"));
+    }
+
+    private String normalizeEmail(String email) {
+        return email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private String trimToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
 }
-
-
-
-
-
-
-
-
-
-
-
