@@ -21,6 +21,7 @@ This folder contains all project documentation, requirements, architecture workf
 | [Requirements.md](Requirements.md) | Functional (`FR-01` to `FR-24`) and non-functional requirements |
 | [Module_Specifications.md](Module_Specifications.md) | Detailed scope and acceptance checks for Modules `M1` to `M9` |
 | [Architecture_and_Workflow.md](Architecture_and_Workflow.md) | System workflows (Customer, Friends Discussion, Admin, Theatre Owner) and links |
+| [VIVA_QA.md](VIVA_QA.md) | MCA Viva Q&A guide explaining architecture, features, and security |
 
 ### Diagrams & AI-Readable Diagram Guides
 | Diagram Image | AI-Readable Markdown | Description |
