@@ -12,6 +12,7 @@ import java.util.List;
 public interface SeatRepository extends JpaRepository<Seat, Long> {
 
     List<Seat> findByScreenId(Long screenId);
+    long countByScreenId(Long screenId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select seat from Seat seat where seat.id in :seatIds order by seat.id")
