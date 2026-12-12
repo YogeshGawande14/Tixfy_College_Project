@@ -263,3 +263,8 @@ getOwnerBookings: () => request('/owner/bookings')
 | Task013 | Create Theatre Owner pages | ✅ Done |
 | Task014 | Create shared components | ✅ Done |
 | Task015 | Update client.js with new API calls | ✅ Done |
+| Task016 | 5-Minute Temporary Seat Locking (backend + UI) | ✅ Done |
+| Task017 | CrowdSense & Alternative Show Finder (backend + UI) | ✅ Done |
+| Task018 | Friends Discussion & Group Booking (backend + UI) | ✅ Done |
+| Task019 | Global exception handler, health check & config polish | ✅ Done |
+| Task020 | Sync docs and add MCA Viva Q&A guide | ✅ Done |
