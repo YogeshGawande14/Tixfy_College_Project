@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowRight } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import Navbar from '../../components/Navbar.jsx';
 
@@ -49,6 +49,7 @@ export default function OwnerLoginPage() {
             <button disabled={busy} className="primary-btn">
               {busy ? 'Signing in…' : 'Sign in'} <ArrowRight size={16} />
             </button>
+            <Link className="text-btn" to="/owner/register">New partner? Register your theatre</Link>
             {notice && <span className="form-note">{notice}</span>}
           </form>
         </section>

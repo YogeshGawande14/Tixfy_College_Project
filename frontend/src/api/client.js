@@ -38,8 +38,12 @@ export const api = {
   bookingReceipt: (id, userId) => request(`/bookings/${id}/receipt?userId=${encodeURIComponent(userId)}`),
   getMyBookings: (userId) => request(`/bookings/user/${encodeURIComponent(userId)}`),
 
-  // Admin
+  // Admin / Super Admin
   adminLogin: (data) => request('/admin/login', json('POST', data)),
+  addSuperAdmin: (data) => request('/admin/super-admins', json('POST', data)),
+  getOwners: () => request('/admin/owners'),
+  approveOwner: (id) => request(`/admin/owners/${id}/approve`, { method: 'PUT' }),
+  rejectOwner: (id) => request(`/admin/owners/${id}/reject`, { method: 'PUT' }),
   getUsers: () => request('/admin/users'),
   deleteUser: (id) => request(`/admin/users/${id}`, { method: 'DELETE' }),
   addMovie: (data) => request('/admin/movies', json('POST', data)),
@@ -50,6 +54,7 @@ export const api = {
   deleteTheater: (id) => request(`/admin/theaters/${id}`, { method: 'DELETE' }),
 
   // Theatre Owner
+  ownerRegister: (data) => request('/owner/register', json('POST', data)),
   ownerLogin: (data) => request('/owner/login', json('POST', data)),
   updateOwnerTheater: (id, data) => request(`/owner/theater/${id}`, json('PUT', data)),
   addScreen: (data) => request('/owner/screens', json('POST', data)),

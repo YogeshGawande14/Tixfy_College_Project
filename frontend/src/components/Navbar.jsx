@@ -24,8 +24,6 @@ export default function Navbar({ cityLabel = 'Your city' }) {
         <Link to="/">Explore</Link>
         <Link to="/discussions">Discussions</Link>
         <Link to="/my-bookings">My Bookings</Link>
-        <Link to="/admin/login">Admin</Link>
-        <Link to="/owner/login">Owner</Link>
       </nav>
       <div className="top-actions">
         <span className="location"><MapPin size={15} /> {cityLabel}</span>
