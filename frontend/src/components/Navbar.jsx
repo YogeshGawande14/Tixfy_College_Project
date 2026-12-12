@@ -22,6 +22,7 @@ export default function Navbar({ cityLabel = 'Your city' }) {
       </Link>
       <nav>
         <Link to="/">Explore</Link>
+        <Link to="/discussions">Discussions</Link>
         <Link to="/my-bookings">My Bookings</Link>
         <Link to="/admin/login">Admin</Link>
         <Link to="/owner/login">Owner</Link>

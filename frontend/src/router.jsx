@@ -5,6 +5,7 @@ import MovieDetailPage from './pages/MovieDetailPage.jsx';
 import SeatSelectionPage from './pages/SeatSelectionPage.jsx';
 import BookingConfirmPage from './pages/BookingConfirmPage.jsx';
 import MyBookingsPage from './pages/MyBookingsPage.jsx';
+import DiscussionsPage from './pages/DiscussionsPage.jsx';
 import AdminLoginPage from './pages/admin/AdminLoginPage.jsx';
 import AdminDashboard from './pages/admin/AdminDashboard.jsx';
 import ManageUsers from './pages/admin/ManageUsers.jsx';
@@ -24,6 +25,7 @@ export const router = createBrowserRouter([
   { path: '/shows/:showId/seats', element: <SeatSelectionPage /> },
   { path: '/booking/confirm', element: <BookingConfirmPage /> },
   { path: '/my-bookings', element: <MyBookingsPage /> },
+  { path: '/discussions', element: <DiscussionsPage /> },
 
   { path: '/admin/login', element: <AdminLoginPage /> },
   { path: '/admin/dashboard', element: <AdminDashboard /> },
