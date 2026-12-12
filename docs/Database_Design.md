@@ -40,13 +40,13 @@ Never commit real database credentials. Use local environment variables or an un
 
 ## Entity Relationship Diagram (ERD)
 
-![Tixify ERD](ER%20Diagram.png)
+![Tixify ERD](diagrams/ER%20Diagram.png)
 
 For full AI-readable details, see:
-- [ER Diagram Guide](ER_Diagram.md)
-- [Table Structure & Data Dictionary](Table_Structure.md)
-- [Tixify ERD (Mermaid)](Tixify_ERD.mmd)
-- [Table Structure Diagram](Table%20Structure.png)
+- [ER Diagram Guide](diagrams/ER_Diagram.md)
+- [Table Structure & Data Dictionary](diagrams/Table_Structure.md)
+- [Tixify ERD (Mermaid)](diagrams/Tixify_ERD.mmd)
+- [Table Structure Diagram](diagrams/Table%20Structure.png)
 
 The diagram summarizes the 9-table schema: City → Theater → Screen → Seat; Movie + Screen → Show; User + Show → Booking; User → Theater (`owner_id`); and Booking ↔ Seat through `booking_seats`. Additional tables (`Seat_Locks`, `Discussions`, `Comments`, `Groups`, `Group_Members`, `Movie_Votes`) are planned for temporary seat locking and Friends Discussion & Group Booking.
 

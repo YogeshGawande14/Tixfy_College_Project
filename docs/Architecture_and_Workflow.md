@@ -153,20 +153,21 @@ flowchart LR
 
 ## Diagrams
 
-- ![Use Case Diagram](Use%20Case.png)
-- ![ER Diagram](ER%20Diagram.png)
-- ![Table Structure](Table%20Structure.png)
+- ![Use Case Diagram](diagrams/Use%20Case.png)
+- ![ER Diagram](diagrams/ER%20Diagram.png)
+- ![Table Structure](diagrams/Table%20Structure.png)
 
 ## Documentation
 
 - [Documentation Index](README.md)
+- [Production Roadmap](PRODUCTION_ROADMAP.md)
 - [Requirements](Requirements.md)
 - [Module Specifications](Module_Specifications.md)
-- [Use Case Diagram Guide](Use_Case_Diagram.md)
+- [Use Case Diagram Guide](diagrams/Use_Case_Diagram.md)
 - [Database Design](Database_Design.md)
-- [ER Diagram Guide](ER_Diagram.md)
-- [Table Structure & Data Dictionary](Table_Structure.md)
-- [Tixify ERD (Mermaid)](Tixify_ERD.mmd)
+- [ER Diagram Guide](diagrams/ER_Diagram.md)
+- [Table Structure & Data Dictionary](diagrams/Table_Structure.md)
+- [Tixify ERD (Mermaid)](diagrams/Tixify_ERD.mmd)
 - [Activity 2 Project Scope](Activity2_Project_Scope.md)
 
 ## Project status
