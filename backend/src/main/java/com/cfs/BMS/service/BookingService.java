@@ -13,10 +13,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -28,30 +30,39 @@ public class BookingService {
     private final ShowService showService;
     private final ObjectProvider<BookingConfirmationEmailService> emailServiceProvider;
 
-    @Transactional
-    public BookingCreatedResponse createBooking(BookingRequest request)
-    {
-        User user=userService.getUserById(request.getUserId());
-        Show show=showService.getShowById(request.getShowId());
-
-        //check if any of the requested seat are already booked
-        List<Long> alreadyBookedSeats=bookingRepository.findBookedSeatIdsByShowId(show.getId());
-        for(Long seatId:request.getSeatIds())
-        {
-            if(alreadyBookedSeats.contains(seatId))
-            {
-                throw new RuntimeException("Seat with id "+seatId+" is already Booked");
-            }
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public BookingCreatedResponse createBooking(BookingRequest request) {
+        if (request == null || request.getUserId() == null || request.getShowId() == null
+                || request.getSeatIds() == null || request.getSeatIds().isEmpty()
+                || request.getSeatIds().stream().anyMatch(seatId -> seatId == null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "User, show, and at least one valid seat are required");
+        }
+        List<Long> seatIds = request.getSeatIds().stream().distinct().sorted().toList();
+        if (seatIds.size() != request.getSeatIds().size()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Duplicate seat IDs are not allowed");
         }
 
-        List<Seat> seats=seatRepository.findAllById(request.getSeatIds());
-        if(seats.size()!=request.getSeatIds().size())
-        {
-            throw new RuntimeException("Some Seats Are Invalid");
+        User user = userService.getUserById(request.getUserId());
+        Show show = showService.getShowById(request.getShowId());
+        List<Seat> seats = seatRepository.findAllByIdsForUpdate(seatIds);
+        if (seats.size() != seatIds.size()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "One or more selected seats do not exist");
+        }
+        if (seats.stream().anyMatch(seat -> seat.getScreen() == null
+                || !seat.getScreen().getId().equals(show.getScreen().getId()))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "All selected seats must belong to the show's screen");
         }
 
-        double totalPrice=seats.size()*show.getTicketPrice();
-        Booking booking=Booking.builder()
+        Set<Long> alreadyBookedSeats = Set.copyOf(bookingRepository.findBookedSeatIdsByShowId(show.getId()));
+        if (seatIds.stream().anyMatch(alreadyBookedSeats::contains)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "One or more selected seats have already been booked");
+        }
+
+        double totalPrice = seats.size() * show.getTicketPrice();
+        Booking booking = Booking.builder()
                 .user(user)
                 .show(show)
                 .seats(seats)
@@ -62,7 +73,6 @@ public class BookingService {
         Booking savedBooking = bookingRepository.save(booking);
         return new BookingCreatedResponse(savedBooking.getId());
     }
-
     public Booking getBookingById(Long id)
     {
         return bookingRepository.findById(id)
