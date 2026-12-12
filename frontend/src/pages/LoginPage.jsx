@@ -25,6 +25,8 @@ export default function LoginPage() {
         const newId = user?.id ?? user?.userId;
         if (newId) {
           localStorage.setItem('tixify-user-id', String(newId));
+          if (user?.name) localStorage.setItem('tixify-user-name', user.name);
+          if (user?.role) localStorage.setItem('tixify-user-role', user.role);
           navigate('/');
         } else {
           setRegisterMode(false);
@@ -36,6 +38,8 @@ export default function LoginPage() {
       const id = user?.id ?? user?.userId;
       if (!id) throw new Error('Login worked, but no user ID was returned.');
       localStorage.setItem('tixify-user-id', String(id));
+      if (user?.name) localStorage.setItem('tixify-user-name', user.name);
+      if (user?.role) localStorage.setItem('tixify-user-role', user.role);
       navigate('/');
     } catch (err) {
       setNotice(err.message);
