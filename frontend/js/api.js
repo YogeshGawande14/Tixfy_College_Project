@@ -62,6 +62,9 @@ const UserAPI = {
     isAdminSetupAvailable: () => apiGet('/users/admin/setup-available'),
     registerFirstAdmin: (data) => apiPost('/users/admin/register', data),
     login: (data) => apiPost('/users/login', data),
+    requestPasswordReset: (data) => apiPost('/users/forgot-password', data),
+    verifyPasswordResetCode: (data) => apiPost('/users/verify-reset-code', data),
+    resetPassword: (data) => apiPost('/users/reset-password', data),
     getAll: () => apiGet('/users'),
     getById: (id) => apiGet(`/users/${id}`)
 };
