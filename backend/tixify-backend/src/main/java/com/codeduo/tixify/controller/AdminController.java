@@ -20,10 +20,31 @@ public class AdminController {
     }
 
     public record TheaterRequest(String name, String address, Integer cityId, Integer ownerId) {}
+    public record SuperAdminRequest(String name, String email, String password, String phone) {}
 
     @PostMapping("/login")
     public Map<String, Object> login(@RequestBody Map<String, String> body) {
         return adminService.adminLogin(body.get("email"), body.get("password"));
+    }
+
+    @PostMapping("/super-admins")
+    public Map<String, Object> addSuperAdmin(@RequestBody SuperAdminRequest req) {
+        return adminService.addSuperAdmin(req.name(), req.email(), req.password(), req.phone());
+    }
+
+    @GetMapping("/owners")
+    public List<Map<String, Object>> getOwners() {
+        return adminService.getAllOwners();
+    }
+
+    @PutMapping("/owners/{id}/approve")
+    public Map<String, Object> approveOwner(@PathVariable Integer id) {
+        return adminService.setOwnerApproval(id, "APPROVED");
+    }
+
+    @PutMapping("/owners/{id}/reject")
+    public Map<String, Object> rejectOwner(@PathVariable Integer id) {
+        return adminService.setOwnerApproval(id, "REJECTED");
     }
 
     @GetMapping("/users")

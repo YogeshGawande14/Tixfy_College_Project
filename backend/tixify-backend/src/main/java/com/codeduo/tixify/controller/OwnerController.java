@@ -21,9 +21,18 @@ public class OwnerController {
         this.ownerService = ownerService;
     }
 
+    public record OwnerRegisterRequest(String name, String email, String password, String phone, String theaterName, String theaterAddress, Integer cityId) {}
     public record TheaterUpdateRequest(String name, String address) {}
     public record ScreenRequest(String name, Integer totalSeats, Integer theaterId) {}
     public record ShowRequest(Integer movieId, Integer screenId, LocalDate showDate, LocalTime startTime, BigDecimal ticketPrice) {}
+
+    @PostMapping("/register")
+    public Map<String, Object> register(@RequestBody OwnerRegisterRequest req) {
+        return ownerService.registerOwnerAndTheater(
+                req.name(), req.email(), req.password(), req.phone(),
+                req.theaterName(), req.theaterAddress(), req.cityId()
+        );
+    }
 
     @PostMapping("/login")
     public Map<String, Object> login(@RequestBody Map<String, String> body) {

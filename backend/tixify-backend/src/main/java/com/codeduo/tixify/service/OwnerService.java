@@ -4,6 +4,7 @@ import com.codeduo.tixify.entity.*;
 import com.codeduo.tixify.repository.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
@@ -17,6 +18,8 @@ import java.util.Map;
 public class OwnerService {
 
     private final UserService userService;
+    private final UserRepository userRepository;
+    private final CityRepository cityRepository;
     private final TheaterRepository theaterRepository;
     private final ScreenRepository screenRepository;
     private final MovieRepository movieRepository;
@@ -25,12 +28,16 @@ public class OwnerService {
 
     public OwnerService(
             UserService userService,
+            UserRepository userRepository,
+            CityRepository cityRepository,
             TheaterRepository theaterRepository,
             ScreenRepository screenRepository,
             MovieRepository movieRepository,
             ShowRepository showRepository,
             BookingRepository bookingRepository) {
         this.userService = userService;
+        this.userRepository = userRepository;
+        this.cityRepository = cityRepository;
         this.theaterRepository = theaterRepository;
         this.screenRepository = screenRepository;
         this.movieRepository = movieRepository;
@@ -38,10 +45,50 @@ public class OwnerService {
         this.bookingRepository = bookingRepository;
     }
 
+    @Transactional
+    public Map<String, Object> registerOwnerAndTheater(
+            String name, String email, String password, String phone,
+            String theaterName, String theaterAddress, Integer cityId) {
+        if (userRepository.findByEmail(email).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email is already registered");
+        }
+        City city = cityRepository.findById(cityId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "City not found"));
+
+        User owner = new User();
+        owner.setName(name);
+        owner.setEmail(email);
+        owner.setPassword(UserService.hashPassword(password));
+        owner.setPhone(phone);
+        owner.setRole("OWNER");
+        owner.setApprovalStatus("PENDING");
+        User savedOwner = userRepository.save(owner);
+
+        Theater theater = new Theater();
+        theater.setName(theaterName);
+        theater.setAddress(theaterAddress);
+        theater.setCity(city);
+        theater.setOwner(savedOwner);
+        theaterRepository.save(theater);
+
+        return Map.of(
+                "id", savedOwner.getId(),
+                "email", savedOwner.getEmail(),
+                "approvalStatus", "PENDING",
+                "message", "Registration submitted. Waiting for Super Admin approval."
+        );
+    }
+
     public Map<String, Object> ownerLogin(String email, String password) {
         User user = userService.authenticate(email, password);
         if (!"OWNER".equalsIgnoreCase(user.getRole())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Theatre Owner role required");
+        }
+        if ("PENDING".equalsIgnoreCase(user.getApprovalStatus())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Your account is pending Super Admin approval");
+        }
+        if ("REJECTED".equalsIgnoreCase(user.getApprovalStatus())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Your account request was rejected by Super Admin");
         }
         return userService.toSafeResponse(user);
     }

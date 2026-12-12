@@ -40,10 +40,49 @@ public class AdminService {
 
     public Map<String, Object> adminLogin(String email, String password) {
         User user = userService.authenticate(email, password);
-        if (!"ADMIN".equalsIgnoreCase(user.getRole())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Admin role required");
+        if (!"ADMIN".equalsIgnoreCase(user.getRole()) && !"SUPER_ADMIN".equalsIgnoreCase(user.getRole())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Super Admin role required");
         }
         return userService.toSafeResponse(user);
+    }
+
+    public Map<String, Object> addSuperAdmin(String name, String email, String password, String phone) {
+        if (userRepository.findByEmail(email).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email is already registered");
+        }
+        User admin = new User();
+        admin.setName(name);
+        admin.setEmail(email);
+        admin.setPassword(UserService.hashPassword(password));
+        admin.setPhone(phone);
+        admin.setRole("ADMIN");
+        admin.setApprovalStatus("APPROVED");
+        return userService.toSafeResponse(userRepository.save(admin));
+    }
+
+    public List<Map<String, Object>> getAllOwners() {
+        return userRepository.findByRole("OWNER").stream().map(owner -> {
+            List<String> theaterNames = theaterRepository.findByOwnerId(owner.getId()).stream()
+                    .map(Theater::getName).toList();
+            return Map.<String, Object>of(
+                    "id", owner.getId(),
+                    "name", owner.getName(),
+                    "email", owner.getEmail(),
+                    "phone", owner.getPhone() != null ? owner.getPhone() : "",
+                    "approvalStatus", owner.getApprovalStatus(),
+                    "theaters", theaterNames
+            );
+        }).toList();
+    }
+
+    public Map<String, Object> setOwnerApproval(Integer ownerId, String status) {
+        User owner = userRepository.findById(ownerId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Theatre Owner not found"));
+        if (!"OWNER".equalsIgnoreCase(owner.getRole())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "User is not a Theatre Owner");
+        }
+        owner.setApprovalStatus(status);
+        return userService.toSafeResponse(userRepository.save(owner));
     }
 
     public List<Map<String, Object>> getAllUsers() {

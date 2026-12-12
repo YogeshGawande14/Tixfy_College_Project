@@ -55,7 +55,8 @@ public class UserService {
                 "id", user.getId(),
                 "name", user.getName(),
                 "email", user.getEmail(),
-                "role", user.getRole()
+                "role", user.getRole(),
+                "approvalStatus", user.getApprovalStatus() != null ? user.getApprovalStatus() : "APPROVED"
         );
     }
 
