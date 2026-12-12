@@ -54,13 +54,32 @@
                 <div id="summary-content"></div>
             </div>
             <p id="payment-message" class="payment-message" role="status" aria-live="polite"></p>
-            <button class="btn btn-primary btn-block" style="margin-top:1rem;" id="confirm-btn" onclick="confirmBooking()" disabled>Proceed to Pay</button>
+            <button class="btn btn-primary btn-block" style="margin-top:1rem;" id="confirm-btn" onclick="confirmBooking()" disabled>Proceed to Pay with Razorpay</button>
+            <button class="btn btn-outline btn-block" style="margin-top:.65rem;" id="demo-pay-btn" onclick="startDemoPayment()" disabled>Try Demo Payment · QR</button>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="demo-payment-modal" aria-labelledby="demo-payment-title">
+        <div class="modal demo-payment-modal" style="max-width:440px;">
+            <button class="modal-close" type="button" aria-label="Close demo checkout" onclick="finishDemoPayment('CANCELLED')">&times;</button>
+            <p class="eyebrow">TIXIFY CHECKOUT <span class="demo-payment-tag">DEMO ONLY</span></p>
+            <h2 id="demo-payment-title">Scan to simulate UPI</h2>
+            <p class="demo-payment-note">This QR is for display only. Scanning it will not make a real payment.</p>
+            <div class="demo-payment-amount" id="demo-payment-amount">₹0.00</div>
+            <div class="demo-payment-qr-frame"><div id="demo-payment-qr" aria-label="Demo payment QR code"></div></div>
+            <p class="demo-payment-ref">Demo reference: <strong id="demo-payment-reference"></strong></p>
+            <p class="payment-message" id="demo-payment-message" role="status" aria-live="polite"></p>
+            <div class="demo-payment-actions">
+                <button class="btn btn-primary" id="demo-payment-success" type="button" onclick="finishDemoPayment('SUCCESS')">Simulate success</button>
+                <button class="btn btn-outline" id="demo-payment-fail" type="button" onclick="finishDemoPayment('FAILED')">Simulate failure</button>
+            </div>
         </div>
     </div>
 
     <script src="../js/api.js?v=live-crowd-recommendations"></script>
     <script src="../js/utils.js"></script>
     <script src="../js/recommendations.js?v=movie-interests"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <script>
         const params = new URLSearchParams(window.location.search);
         const movieId = params.get('id');
@@ -75,6 +94,7 @@
         let bookedSeatIds = [];
         let pendingPaymentOrder = null;
         let pendingPaymentSelection = '';
+        let demoPaymentSession = null;
 
         async function loadMovie() {
             if (!movieId) { showToast('No movie ID', 'error'); return; }
@@ -321,15 +341,18 @@
             const summaryDiv = document.getElementById('booking-summary');
             const contentDiv = document.getElementById('summary-content');
             const confirmBtn = document.getElementById('confirm-btn');
+            const demoPayBtn = document.getElementById('demo-pay-btn');
 
             if (selectedSeatIds.length === 0) {
                 summaryDiv.style.display = 'none';
                 confirmBtn.disabled = true;
+                demoPayBtn.disabled = true;
                 return;
             }
 
             summaryDiv.style.display = 'block';
             confirmBtn.disabled = false;
+            demoPayBtn.disabled = false;
             const price = currentShow.ticketPrice || 0;
             const total = selectedSeatIds.length * price;
             contentDiv.innerHTML = `
@@ -437,6 +460,84 @@
                 document.head.appendChild(script);
             });
             return window.razorpayScriptPromise;
+        }
+
+        async function startDemoPayment() {
+            const user = getLoggedInUser();
+            if (!user) { showToast('Please login', 'error'); return; }
+            if (!currentShow || selectedSeatIds.length === 0) {
+                showToast('Select at least one seat', 'error');
+                return;
+            }
+            const button = document.getElementById('demo-pay-btn');
+            const message = document.getElementById('payment-message');
+            button.disabled = true;
+            button.textContent = 'Preparing demo checkout…';
+            message.textContent = '';
+            try {
+                demoPaymentSession = await apiPost('/demo-payment/create', {
+                    userId: user.id,
+                    showId: currentShow.id,
+                    selectedSeats: selectedSeatIds
+                });
+                document.getElementById('demo-payment-amount').textContent =
+                    `₹${(demoPaymentSession.amount / 100).toFixed(2)}`;
+                document.getElementById('demo-payment-reference').textContent = demoPaymentSession.paymentReference;
+                document.getElementById('demo-payment-message').textContent = '';
+                const qrTarget = document.getElementById('demo-payment-qr');
+                qrTarget.replaceChildren();
+                if (window.QRCode) {
+                    const demoPayload = `tixify-demo://payment?ref=${encodeURIComponent(demoPaymentSession.paymentReference)}&booking=${demoPaymentSession.bookingId}&amount=${demoPaymentSession.amount}`;
+                    new QRCode(qrTarget, {
+                        text: demoPayload,
+                        width: 210,
+                        height: 210,
+                        colorDark: '#101116',
+                        colorLight: '#ffffff',
+                        correctLevel: QRCode.CorrectLevel.M
+                    });
+                } else {
+                    qrTarget.textContent = 'QR preview unavailable; use the demo buttons below.';
+                }
+                closeModal('seat-modal');
+                openModal('demo-payment-modal');
+            } catch (error) {
+                message.textContent = error.message || 'Could not start the demo payment.';
+            } finally {
+                button.disabled = selectedSeatIds.length === 0;
+                button.textContent = 'Try Demo Payment · QR';
+            }
+        }
+
+        async function finishDemoPayment(outcome) {
+            if (!demoPaymentSession) return;
+            const buttons = document.querySelectorAll('#demo-payment-success, #demo-payment-fail');
+            buttons.forEach(button => button.disabled = true);
+            const message = document.getElementById('demo-payment-message');
+            message.textContent = outcome === 'SUCCESS' ? 'Confirming simulated payment…' : 'Closing demo session…';
+            try {
+                const result = await apiPost('/demo-payment/complete', {
+                    bookingId: demoPaymentSession.bookingId,
+                    paymentReference: demoPaymentSession.paymentReference,
+                    outcome
+                });
+                if (result.paymentStatus === 'PAID') {
+                    TixifyRecommendations.trackBooking({
+                        id: result.bookingId,
+                        show: { movie: currentMovie }
+                    });
+                    window.location.href = `receipt.html?id=${encodeURIComponent(result.bookingId)}`;
+                    return;
+                }
+                closeModal('demo-payment-modal');
+                demoPaymentSession = null;
+                showToast(outcome === 'FAILED' ? 'Demo payment failed. No real payment was made.' : 'Demo checkout closed.',
+                    outcome === 'FAILED' ? 'error' : 'success');
+                if (outcome !== 'CANCELLED' && currentShow) selectShow(currentShow);
+            } catch (error) {
+                message.textContent = error.message || 'Could not finish the demo session.';
+                buttons.forEach(button => button.disabled = false);
+            }
         }
 
         document.getElementById('seat-modal').addEventListener('click', event => {

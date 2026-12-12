@@ -1392,6 +1392,17 @@ h1, h2, h3, h4, .logo { font-family: "Plus Jakarta Sans", Inter, ui-sans-serif, 
 .home-recommendations .recommendation-hint { margin:.45rem 0 0; }
 .more-like-this { margin:2rem 0 2.5rem; }
 .more-like-this .movie-card { min-width:0; }
+.payment-message { min-height:1.3rem; margin:.75rem 0 0; color:var(--text-muted); font-size:.9rem; }
+.payment-message:empty { display:none; }
+.demo-payment-modal { text-align:center; }
+.demo-payment-tag { display:inline-block; margin-left:.4rem; padding:.22rem .48rem; border:1px solid rgba(255,190,80,.4); border-radius:999px; background:rgba(255,190,80,.1); color:#ffd17c; font-size:.65rem; letter-spacing:.08em; vertical-align:middle; }
+.demo-payment-note { max-width:330px; margin:.6rem auto 1rem; color:var(--text-muted); font-size:.84rem; line-height:1.5; }
+.demo-payment-amount { margin:.6rem 0 1rem; color:#fff; font-size:2rem; font-weight:800; }
+.demo-payment-qr-frame { display:grid; width:236px; min-height:236px; margin:0 auto; place-items:center; padding:12px; border:1px solid rgba(255,255,255,.12); border-radius:18px; background:#fff; }
+.demo-payment-qr-frame img, .demo-payment-qr-frame canvas { display:block; max-width:100%; height:auto; }
+.demo-payment-ref { margin:.8rem 0 0; color:var(--text-muted); font-size:.75rem; overflow-wrap:anywhere; }
+.demo-payment-actions { display:grid; grid-template-columns:1fr 1fr; gap:.65rem; margin-top:1rem; }
+.demo-payment-actions .btn { width:100%; }
 @media (max-width:640px) {
     .interest-group { grid-template-columns:1fr; gap:.35rem; }
     .interest-group > strong { padding-top:0; }
