@@ -53,7 +53,8 @@
                 <h3>Booking Summary</h3>
                 <div id="summary-content"></div>
             </div>
-            <button class="btn btn-primary btn-block" style="margin-top:1rem;" id="confirm-btn" onclick="confirmBooking()" disabled>Confirm Booking</button>
+            <p id="payment-message" class="payment-message" role="status" aria-live="polite"></p>
+            <button class="btn btn-primary btn-block" style="margin-top:1rem;" id="confirm-btn" onclick="confirmBooking()" disabled>Proceed to Pay</button>
         </div>
     </div>
 
@@ -72,6 +73,8 @@
         let selectedSeatIds = [];
         let availableSeats = [];
         let bookedSeatIds = [];
+        let pendingPaymentOrder = null;
+        let pendingPaymentSelection = '';
 
         async function loadMovie() {
             if (!movieId) { showToast('No movie ID', 'error'); return; }
@@ -343,21 +346,97 @@
 
             const confirmButton = document.getElementById('confirm-btn');
             confirmButton.disabled = true;
-            confirmButton.textContent = 'Confirming booking…';
+            confirmButton.textContent = 'Preparing secure checkout…';
+            const paymentMessage = document.getElementById('payment-message');
+            paymentMessage.textContent = '';
+            const selectionKey = `${currentShow.id}:${[...selectedSeatIds].sort((a, b) => a - b).join(',')}:${user.id}`;
             try {
-                const booking = await BookingAPI.create({
-                    userId: user.id,
-                    showId: currentShow.id,
-                    seatIds: selectedSeatIds
+                if (!pendingPaymentOrder || pendingPaymentSelection !== selectionKey) {
+                    pendingPaymentOrder = await PaymentAPI.createOrder({
+                        userId: user.id,
+                        showId: currentShow.id,
+                        selectedSeats: selectedSeatIds
+                    });
+                    pendingPaymentSelection = selectionKey;
+                }
+                if (!pendingPaymentOrder?.orderId || !pendingPaymentOrder?.bookingId)
+                    throw new Error('Could not start checkout. Please try again.');
+                await loadRazorpayCheckout();
+                const options = {
+                    key: pendingPaymentOrder.keyId,
+                    order_id: pendingPaymentOrder.orderId,
+                    amount: pendingPaymentOrder.amount,
+                    currency: pendingPaymentOrder.currency,
+                    name: 'Tixify',
+                    description: `Movie tickets · ${selectedSeatIds.length} seat${selectedSeatIds.length === 1 ? '' : 's'}`,
+                    prefill: { name: user.name || '', email: user.email || '', contact: user.phone || '' },
+                    notes: { bookingId: String(pendingPaymentOrder.bookingId) },
+                    theme: { color: '#f43f5e' },
+                    handler: async function (response) {
+                        paymentMessage.textContent = 'Verifying your payment securely…';
+                        try {
+                            const verified = await PaymentAPI.verify({
+                                razorpay_order_id: response.razorpay_order_id,
+                                razorpay_payment_id: response.razorpay_payment_id,
+                                razorpay_signature: response.razorpay_signature,
+                                bookingId: pendingPaymentOrder.bookingId
+                            });
+                            if (!verified?.verified || verified.paymentStatus !== 'PAID')
+                                throw new Error('Payment could not be confirmed. Please retry verification.');
+                            TixifyRecommendations.trackBooking({ id: verified.bookingId, show: { movie: currentMovie } });
+                            window.location.href = `receipt.html?id=${encodeURIComponent(verified.bookingId)}`;
+                        } catch (error) {
+                            paymentMessage.textContent = error.message || 'Payment verification failed. Please retry.';
+                            confirmButton.disabled = false;
+                            confirmButton.textContent = 'Retry Payment';
+                        }
+                    },
+                    modal: {
+                        ondismiss: function () {
+                            paymentMessage.textContent = 'Checkout closed. Seats are held for up to 10 minutes; you can retry payment.';
+                            confirmButton.disabled = false;
+                            confirmButton.textContent = 'Retry Payment';
+                        }
+                    }
+                };
+                const checkout = new Razorpay(options);
+                checkout.on('payment.failed', async function (event) {
+                    const failure = event.error || {};
+                    const paymentId = failure.metadata?.payment_id;
+                    if (paymentId) {
+                        try {
+                            await PaymentAPI.recordFailure({
+                                bookingId: pendingPaymentOrder.bookingId,
+                                orderId: pendingPaymentOrder.orderId,
+                                paymentId
+                            });
+                        } catch (error) {
+                            console.warn('Could not refresh Razorpay failure status:', error.message);
+                        }
+                    }
+                    paymentMessage.textContent = failure.description || 'Payment was not completed. Please retry.';
+                    confirmButton.disabled = false;
+                    confirmButton.textContent = 'Retry Payment';
                 });
-                if (!booking?.id) throw new Error('Booking was created but no receipt reference was returned. Check My Bookings.');
-                TixifyRecommendations.trackBooking({ id: booking.id, show: { movie: currentMovie } });
-                window.location.href = `receipt.html?id=${encodeURIComponent(booking.id)}`;
+                checkout.open();
             } catch (e) {
                 confirmButton.disabled = false;
-                confirmButton.textContent = 'Confirm Booking';
+                confirmButton.textContent = 'Proceed to Pay';
                 showToast(e.message, 'error');
             }
+        }
+
+        function loadRazorpayCheckout() {
+            if (window.Razorpay) return Promise.resolve();
+            if (window.razorpayScriptPromise) return window.razorpayScriptPromise;
+            window.razorpayScriptPromise = new Promise((resolve, reject) => {
+                const script = document.createElement('script');
+                script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+                script.onload = resolve;
+                script.onerror = () => reject(new Error('Could not load Razorpay Checkout. Check your internet connection and retry.'));
+                document.head.appendChild(script);
+            });
+            return window.razorpayScriptPromise;
         }
 
         document.getElementById('seat-modal').addEventListener('click', event => {

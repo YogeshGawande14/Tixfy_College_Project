@@ -1397,3 +1397,5 @@ h1, h2, h3, h4, .logo { font-family: "Plus Jakarta Sans", Inter, ui-sans-serif, 
     .interest-group > strong { padding-top:0; }
     .interest-heading { align-items:center; }
 }
+.payment-message { min-height:1.3rem; margin:.75rem 0 0; color:var(--text-muted); font-size:.9rem; }
+.payment-message:empty { display:none; }

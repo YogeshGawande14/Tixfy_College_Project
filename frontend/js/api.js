@@ -132,3 +132,10 @@ const BookingAPI = {
     cancel: (id) => apiPut(`/bookings/${id}/cancel`),
     getAvailableSeats: (showId) => apiGet(`/bookings/show/${showId}/available-seats`)
 };
+
+// ===== RAZORPAY PAYMENT APIs =====
+const PaymentAPI = {
+    createOrder: (data) => apiPost('/payment/create-order', data),
+    verify: (data) => apiPost('/payment/verify', data),
+    recordFailure: (data) => apiPost('/payment/failure', data)
+};
