@@ -7,6 +7,7 @@ import com.cfs.BMS.dto.BookingEmailResponse;
 import com.cfs.BMS.dto.BookingRequest;
 import com.cfs.BMS.entity.*;
 import com.cfs.BMS.enums.BookingStatus;
+import com.cfs.BMS.enums.PaymentStatus;
 import com.cfs.BMS.repository.BookingRepository;
 import com.cfs.BMS.repository.SeatRepository;
 import lombok.RequiredArgsConstructor;
@@ -97,6 +98,14 @@ public class BookingService {
     public Booking cancelbooking(Long bookingid)
     {
         Booking booking=getBookingById(bookingid);
+        if (booking.getPaymentStatus() == PaymentStatus.PAID) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This booking has been paid. Refund handling is not available in the current Tixify version.");
+        }
+        if (booking.getPaymentStatus() == PaymentStatus.PENDING) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "A payment is pending for this booking. The seat hold expires after 10 minutes.");
+        }
         booking.setStatus(BookingStatus.CANCELLED);
         return bookingRepository.save(booking);
     }
