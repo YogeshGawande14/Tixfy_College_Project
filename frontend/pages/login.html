@@ -134,6 +134,7 @@
             activeButton.textContent = 'Sending…';
             try {
                 const response = await UserAPI.requestPasswordReset({ email });
+                if (response.valid === false) throw new Error(response.message || 'Email delivery is not configured.');
                 resetEmail = email;
                 resetEmailForm.hidden = true;
                 verifyResetCodeForm.hidden = false;

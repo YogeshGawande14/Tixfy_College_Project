@@ -37,6 +37,13 @@ public class PasswordResetService {
 
     @Transactional
     public PasswordResetResponse requestCode(ForgotPasswordRequest request) {
+        PasswordResetEmailService emailService = emailServiceProvider.getIfAvailable();
+        if (emailService == null || !emailService.isConfigured()) {
+            return new PasswordResetResponse(
+                    "Email is not configured. Add MAIL_USERNAME and MAIL_PASSWORD to the IntelliJ backend run configuration, then restart the backend.",
+                    false);
+        }
+
         String email = normalizeEmail(request == null ? null : request.email());
         if (email == null || !EMAIL_PATTERN.matcher(email).matches()) return requestAccepted();
 
@@ -49,9 +56,6 @@ public class PasswordResetService {
                 && previousRequest.get().getRequestedAt().isAfter(now.minusSeconds(RESEND_WAIT_SECONDS))) {
             return requestAccepted();
         }
-
-        PasswordResetEmailService emailService = emailServiceProvider.getIfAvailable();
-        if (emailService == null) return requestAccepted();
 
         String code = String.format(Locale.ROOT, "%05d", RANDOM.nextInt(100_000));
         if (!emailService.sendCode(email, user.get().getName(), code)) return requestAccepted();

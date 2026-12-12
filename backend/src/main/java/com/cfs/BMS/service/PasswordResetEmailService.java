@@ -18,14 +18,25 @@ public class PasswordResetEmailService {
 
     private final JavaMailSender mailSender;
     private final String fromAddress;
+    private final String username;
+    private final String password;
 
     public PasswordResetEmailService(JavaMailSender mailSender,
-                                     @Value("${tixify.email.from:}") String fromAddress) {
+                                     @Value("${tixify.email.from:}") String fromAddress,
+                                     @Value("${spring.mail.username:}") String username,
+                                     @Value("${spring.mail.password:}") String password) {
         this.mailSender = mailSender;
         this.fromAddress = fromAddress;
+        this.username = username;
+        this.password = password;
+    }
+
+    public boolean isConfigured() {
+        return username != null && !username.isBlank() && password != null && !password.isBlank();
     }
 
     public boolean sendCode(String email, String name, String code) {
+        if (!isConfigured()) return false;
         try {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, false, StandardCharsets.UTF_8.name());
@@ -39,7 +50,7 @@ public class PasswordResetEmailService {
             mailSender.send(message);
             return true;
         } catch (Exception exception) {
-            log.warn("Could not send a Tixify password reset message");
+            log.warn("Could not send a Tixify password reset message: {}", exception.getMessage());
             return false;
         }
     }
