@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -20,18 +21,24 @@ public class BookingService {
     private final ShowRepository showRepository;
     private final SeatRepository seatRepository;
     private final UserRepository userRepository;
+    private final SeatLockRepository seatLockRepository;
+    private final SeatLockService seatLockService;
 
     public BookingService(
             BookingRepository bookingRepository,
             BookingSeatRepository bookingSeatRepository,
             ShowRepository showRepository,
             SeatRepository seatRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            SeatLockRepository seatLockRepository,
+            SeatLockService seatLockService) {
         this.bookingRepository = bookingRepository;
         this.bookingSeatRepository = bookingSeatRepository;
         this.showRepository = showRepository;
         this.seatRepository = seatRepository;
         this.userRepository = userRepository;
+        this.seatLockRepository = seatLockRepository;
+        this.seatLockService = seatLockService;
     }
 
     public List<Seat> getAvailableSeats(Integer showId) {
@@ -43,8 +50,14 @@ public class BookingService {
                 .stream()
                 .map(bs -> bs.getSeat().getId())
                 .collect(Collectors.toSet());
+        seatLockService.expireOldLocks();
+        Set<Integer> lockedSeatIds = seatLockRepository
+                .findByShowIdAndStatusAndExpiresAtAfter(showId, "ACTIVE", LocalDateTime.now())
+                .stream()
+                .map(l -> l.getSeat().getId())
+                .collect(Collectors.toSet());
         return allSeats.stream()
-                .filter(seat -> !bookedSeatIds.contains(seat.getId()))
+                .filter(seat -> !bookedSeatIds.contains(seat.getId()) && !lockedSeatIds.contains(seat.getId()))
                 .toList();
     }
 
@@ -68,12 +81,22 @@ public class BookingService {
         if (selectedSeats.size() != seatIds.size()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "One or more seats do not exist");
         }
+        seatLockService.expireOldLocks();
+        Map<Integer, SeatLock> activeLocks = seatLockRepository
+                .findByShowIdAndStatusAndExpiresAtAfter(showId, "ACTIVE", LocalDateTime.now())
+                .stream()
+                .collect(Collectors.toMap(l -> l.getSeat().getId(), l -> l, (a, b) -> b));
+
         for (Seat seat : selectedSeats) {
             if (!seat.getScreen().getId().equals(show.getScreen().getId())) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Seat does not belong to this show's screen");
             }
             if (alreadyBooked.contains(seat.getId())) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Seat " + seat.getSeatNumber() + " is already booked");
+            }
+            SeatLock lock = activeLocks.get(seat.getId());
+            if (lock != null && !lock.getUser().getId().equals(userId)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Seat " + seat.getSeatNumber() + " is temporarily held by another user");
             }
         }
 
@@ -90,6 +113,7 @@ public class BookingService {
             bookingSeat.setSeat(seat);
             bookingSeatRepository.save(bookingSeat);
         }
+        seatLockService.releaseUserLocksForShow(userId, showId);
         return savedBooking;
     }
 
