@@ -32,46 +32,8 @@ public class BookingService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public BookingCreatedResponse createBooking(BookingRequest request) {
-        if (request == null || request.getUserId() == null || request.getShowId() == null
-                || request.getSeatIds() == null || request.getSeatIds().isEmpty()
-                || request.getSeatIds().stream().anyMatch(seatId -> seatId == null)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "User, show, and at least one valid seat are required");
-        }
-        List<Long> seatIds = request.getSeatIds().stream().distinct().sorted().toList();
-        if (seatIds.size() != request.getSeatIds().size()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Duplicate seat IDs are not allowed");
-        }
-
-        User user = userService.getUserById(request.getUserId());
-        Show show = showService.getShowById(request.getShowId());
-        List<Seat> seats = seatRepository.findAllByIdsForUpdate(seatIds);
-        if (seats.size() != seatIds.size()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "One or more selected seats do not exist");
-        }
-        if (seats.stream().anyMatch(seat -> seat.getScreen() == null
-                || !seat.getScreen().getId().equals(show.getScreen().getId()))) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "All selected seats must belong to the show's screen");
-        }
-
-        Set<Long> alreadyBookedSeats = Set.copyOf(bookingRepository.findBookedSeatIdsByShowId(show.getId()));
-        if (seatIds.stream().anyMatch(alreadyBookedSeats::contains)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "One or more selected seats have already been booked");
-        }
-
-        double totalPrice = seats.size() * show.getTicketPrice();
-        Booking booking = Booking.builder()
-                .user(user)
-                .show(show)
-                .seats(seats)
-                .totalPrice(totalPrice)
-                .status(BookingStatus.CONFIRMED)
-                .build();
-
-        Booking savedBooking = bookingRepository.save(booking);
-        return new BookingCreatedResponse(savedBooking.getId());
+        throw new ResponseStatusException(HttpStatus.GONE,
+                "Direct booking is disabled. Use the Razorpay payment checkout to confirm a booking.");
     }
     public Booking getBookingById(Long id)
     {
@@ -143,7 +105,8 @@ public class BookingService {
     {
         Show show=showService.getShowById(showId);
         List<Seat> allSeats=seatRepository.findByScreenId(show.getScreen().getId());
-        List<Long> bookingSeatIds=bookingRepository.findBookedSeatIdsByShowId(showId);
+        List<Long> bookingSeatIds=bookingRepository.findOccupiedSeatIdsByShowId(
+                showId, java.time.LocalDateTime.now().minusMinutes(10));
         return allSeats.stream()
                 .filter(seat -> !bookingSeatIds.contains(seat.getId()))
                 .toList();
