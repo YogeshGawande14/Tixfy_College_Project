@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Movies - Tixify</title>
+    <link rel="stylesheet" href="../css/style.css?v=city-showcase-20261021" />
+  </head>
+  <body class="page-movies">
+    <nav class="navbar">
+      <a href="../index.html" class="logo">Tixify</a>
+      <div class="nav-links">
+        <a href="../index.html">Home</a>
+        <a href="movies.html" class="active">Movies</a>
+        <a href="theaters.html">Theaters</a>
+        <a href="bookings.html">My Bookings</a>
+        <a href="admin.html">Admin</a>
+      </div>
+      <div class="nav-user" id="nav-user"></div>
+    </nav>
+
+    <section class="page-hero"><div class="page-hero-inner"><p class="eyebrow">THE MOVIE GUIDE</p><h1>Find your next favourite.</h1><p>Browse live showtimes by Maharashtra city, filter by language, and book your seats.</p><div class="page-hero-pills"><span>City-wise showtimes</span><span>Multiple languages</span><span>Book in a few clicks</span></div></div></section><div class="container">
+      <h2 class="section-title">All Movies</h2>
+
+      <!-- Filters -->
+      <div
+        style="
+          display: flex;
+          gap: 1rem;
+          margin-bottom: 1.5rem;
+          flex-wrap: wrap;
+          align-items: center;
+        "
+      >
+        <input
+          type="text"
+          id="search"
+          placeholder="Search movies..."
+          style="
+            flex: 1;
+            min-width: 200px;
+            padding: 0.7rem 1rem;
+            border-radius: 8px;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            background: var(--bg-card);
+            color: var(--text);
+            font-size: 0.95rem;
+            outline: none;
+          "
+          oninput="filterMovies()"
+        />
+        <div id="city-filter-host" aria-label="Filter movies by city"></div>
+        <select
+          id="genre-filter"
+          onchange="filterMovies()"
+          style="
+            padding: 0.7rem 1rem;
+            border-radius: 8px;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            background: var(--bg-card);
+            color: var(--text);
+            font-size: 0.9rem;
+            outline: none;
+          "
+        >
+          <option value="">All Genres</option>
+        </select>
+        <select
+          id="lang-filter"
+          onchange="filterMovies()"
+          style="
+            padding: 0.7rem 1rem;
+            border-radius: 8px;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            background: var(--bg-card);
+            color: var(--text);
+            font-size: 0.9rem;
+            outline: none;
+          "
+        >
+          <option value="">All Languages</option>
+        </select>
+      </div>
+
+      <div id="movie-search-status" class="movie-search-status" role="status" aria-live="polite"></div>
+
+      <div class="grid grid-4" id="movies-grid"></div>
+    </div>
+
+    <script src="../js/api.js?v=movie-api-connectivity-20261020"></script>
+    <script src="../js/utils.js"></script>
+    <script>
+      let allMovies = [];
+      let moviesLoaded = false;
+      let cityMovieIds = null;
+      let selectedCityId = "";
+      let availableCities = [];
+
+      function escapeHtml(value) {
+        return String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
+      }
+
+      async function loadMovies() {
+        setMovieSearchStatus("Loading movies…", "loading");
+        document.getElementById("movies-grid").innerHTML = "";
+        try {
+          allMovies = await MovieAPI.getAll();
+          await populateCities();
+          populateFilters();
+          moviesLoaded = true;
+          const requestedLanguage = new URLSearchParams(window.location.search).get("language");
+          if (requestedLanguage) document.getElementById("lang-filter").value = requestedLanguage;
+          filterMovies();
+        } catch (e) {
+          setMovieSearchStatus(e.message || "Could not load movies. Please try again.", "error", "Retry", loadMovies);
+        }
+      }
+
+      async function populateCities() {
+        try {
+          const cities = await CityAPI.getAll();
+          availableCities = cities;
+          const saved = TixifyLocation.get();
+          const startingCity = saved && cities.find((city) => Number(city.id) === Number(saved.id));
+          selectedCityId = startingCity ? String(startingCity.id) : "";
+          TixifyCityPicker.mount("city-filter-host", cities, selectedCityId, changeCityFilter, "All cities");
+          if (startingCity) cityMovieIds = new Set((await ShowAPI.getUpcomingByCity(startingCity.id)).map((show) => show.movie?.id).filter(Boolean));
+        } catch (error) {
+          cityMovieIds = null;
+        }
+      }
+
+      async function changeCityFilter(city) {
+        const selectedId = city?.id || "";
+        selectedCityId = selectedId ? String(selectedId) : "";
+        cityMovieIds = null;
+        if (selectedId) {
+          if (city) TixifyLocation.set(city);
+          try {
+            cityMovieIds = new Set((await ShowAPI.getUpcomingByCity(selectedId)).map((show) => show.movie?.id).filter(Boolean));
+          } catch (error) {
+            setMovieSearchStatus("Could not load showtimes for this city. Try again.", "error", "Retry", () => changeCityFilter(city));
+            return;
+          }
+        } else TixifyLocation.clear();
+        filterMovies();
+      }
+
+      function populateFilters() {
+        const genres = [
+          ...new Set(allMovies.map((m) => m.genre).filter(Boolean)),
+        ];
+        const langs = [...new Set([...TixifyLanguages, ...allMovies.map((m) => languageLabel(m.language))].map(languageKey).filter(Boolean))].sort();
+        const gf = document.getElementById("genre-filter");
+        const lf = document.getElementById("lang-filter");
+        gf.innerHTML = '<option value="">All Genres</option>';
+        lf.innerHTML = '<option value="">All Languages</option>';
+        genres.sort((a, b) => a.localeCompare(b)).forEach(
+          (g) => (gf.innerHTML += `<option value="${g}">${g}</option>`),
+        );
+        langs.sort((a, b) => a.localeCompare(b)).forEach(
+          (language) => (lf.innerHTML += `<option value="${escapeHtml(languageLabel(language))}">${escapeHtml(languageLabel(language))}</option>`),
+        );
+      }
+
+      function setMovieSearchStatus(message, type = "", actionLabel = "", action = null) {
+        const status = document.getElementById("movie-search-status");
+        status.className = `movie-search-status${type ? ` is-${type}` : ""}`;
+        status.replaceChildren();
+
+        const text = document.createElement("p");
+        text.textContent = message;
+        status.appendChild(text);
+
+        if (actionLabel && action) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "movie-search-clear";
+          button.textContent = actionLabel;
+          button.addEventListener("click", action);
+          status.appendChild(button);
+        }
+      }
+
+      function clearMovieFilters() {
+        document.getElementById("search").value = "";
+        document.getElementById("genre-filter").value = "";
+        document.getElementById("lang-filter").value = "";
+        TixifyLocation.clear();
+        selectedCityId = "";
+        cityMovieIds = null;
+        TixifyCityPicker.mount("city-filter-host", availableCities, "", changeCityFilter, "All cities");
+        filterMovies();
+      }
+
+      function filterMovies() {
+        if (!moviesLoaded) return;
+        const q = document.getElementById("search").value.trim().toLocaleLowerCase();
+        const genre = document.getElementById("genre-filter").value;
+        const lang = document.getElementById("lang-filter").value;
+        const city = selectedCityId;
+        let filtered = allMovies;
+        if (city && cityMovieIds) filtered = filtered.filter((movie) => cityMovieIds.has(movie.id));
+        if (q)
+          filtered = filtered.filter((m) =>
+            [m.title, m.genre, m.language, m.description]
+              .filter(Boolean)
+              .some((value) => String(value).toLocaleLowerCase().includes(q)),
+          );
+        if (genre) filtered = filtered.filter((m) => m.genre === genre);
+        if (lang) filtered = filtered.filter((m) => languageKey(m.language) === languageKey(lang));
+
+        if (filtered.length === 0) {
+          const hasFilters = Boolean(q || genre || lang || city);
+          const message = allMovies.length === 0
+            ? "No movies are available yet. Please check back soon."
+            : city && cityMovieIds?.size === 0
+              ? `No upcoming showtimes are listed in ${TixifyLocation.get()?.name || "this city"} yet. Try another city or explore all cities.`
+            : hasFilters
+              ? `No movies match${q ? ` “${document.getElementById("search").value.trim()}”` : " these filters"}. Try another search or clear the filters.`
+              : "No movies are available yet. Please check back soon.";
+          setMovieSearchStatus(message, hasFilters ? "empty" : "", hasFilters ? "Clear filters" : "", hasFilters ? clearMovieFilters : null);
+        } else {
+          const noun = filtered.length === 1 ? "movie" : "movies";
+          setMovieSearchStatus(q || genre || lang || city ? `${filtered.length} ${noun} found${city ? " with upcoming shows in the selected city" : ""}` : `Showing all ${filtered.length} ${noun}`, "results");
+        }
+        renderMovies(filtered);
+      }
+
+      function renderMovies(movies) {
+        const grid = document.getElementById("movies-grid");
+        if (movies.length === 0) {
+          grid.innerHTML = "";
+          return;
+        }
+        grid.innerHTML = movies
+          .map(
+            (m) => `
+            <a href="movie-detail.html?id=${encodeURIComponent(m.id)}" class="card movie-card">
+                    <div class="movie-card-poster">${m.posterUrl ? `<img src="${escapeHtml(m.posterUrl)}" alt="${escapeHtml(m.title)} poster" loading="lazy">` : '<span class="poster-placeholder" aria-hidden="true">✦</span>'}<span class="movie-card-overlay"><span>View film</span></span></div>
+                    <div class="card-body movie-card-body">
+                        <div class="movie-card-heading"><h3>${escapeHtml(m.title)}</h3>${m.rating ? `<span class="movie-rating">★ ${escapeHtml(m.rating)}</span>` : ""}</div>
+                        <p class="movie-card-description">${escapeHtml(m.description || "Discover this film at a cinema near you.")}</p>
+                        <div class="movie-card-badges">${m.genre ? `<span class="badge badge-genre">${escapeHtml(m.genre)}</span>` : ""}${m.language ? `<span class="badge badge-lang">${escapeHtml(m.language)}</span>` : ""}</div>
+                    </div>
+                    <div class="card-footer movie-card-footer"><span>${m.durationMinutes ? `${escapeHtml(m.durationMinutes)} min` : "Now showing"}</span><span class="movie-card-cta">Book tickets <b>→</b></span></div>
+                </a>
+            `,
+          )
+          .join("");
+        grid.querySelectorAll(".movie-card-poster img").forEach((image) => {
+          image.addEventListener("error", () => {
+            image.remove();
+            image.parentElement.classList.add("is-missing");
+          }, { once: true });
+        });
+      }
+
+      loadMovies();
+    </script>
+  </body>
+</html>

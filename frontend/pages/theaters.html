@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Theaters - Tixify</title>
+    <link rel="stylesheet" href="../css/style.css?v=city-showcase-20261021">
+</head>
+<body class="page-theaters">
+
+    <nav class="navbar">
+        <a href="../index.html" class="logo">Tixify</a>
+        <div class="nav-links">
+            <a href="../index.html">Home</a>
+            <a href="movies.html">Movies</a>
+            <a href="theaters.html" class="active">Theaters</a>
+            <a href="bookings.html">My Bookings</a>
+            <a href="admin.html">Admin</a>
+        </div>
+        <div class="nav-user" id="nav-user"></div>
+    </nav>
+
+    <section class="page-hero"><div class="page-hero-inner"><p class="eyebrow">CINEMAS NEAR YOU</p><h1>Your city. Your cinema.</h1><p>Choose a Maharashtra city, find a theatre and see the screens ready for your next big-screen experience.</p><div class="page-hero-pills"><span id="theater-city-count">Maharashtra cities</span><span>Local theatres</span><span>Screen details</span></div></div></section><div class="container">
+        <h2 class="section-title">Theaters</h2>
+
+        <!-- City filter -->
+        <label class="theater-city-search-wrap" for="theater-city-search"><span aria-hidden="true">⌕</span><input type="search" id="theater-city-search" placeholder="Find a city…" autocomplete="off"><span id="theater-city-search-count"></span></label>
+        <div class="city-bar theater-city-filter" id="city-bar" aria-label="Filter cinemas by city">
+            <button class="city-chip active" data-all-cities type="button">All Cities</button>
+        </div>
+
+        <div class="grid grid-3" id="theaters-grid"></div>
+    </div>
+
+    <script src="../js/api.js"></script>
+    <script src="../js/utils.js"></script>
+    <script>
+        async function loadCities() {
+            try {
+                const cities = await CityAPI.getAll();
+                const bar = document.getElementById('city-bar');
+                document.getElementById('theater-city-count').textContent = `${cities.length} cities`;
+                cities.forEach(city => {
+                    const chip = document.createElement('button');
+                    chip.className = 'city-chip';
+                    chip.type = 'button';
+                    chip.textContent = city.name;
+                    chip.onclick = () => {
+                        activateChip(chip);
+                        TixifyLocation.set(city);
+                        loadTheatersByCity(city.id);
+                    };
+                    bar.appendChild(chip);
+                });
+                const search = document.getElementById('theater-city-search');
+                search.addEventListener('input', () => {
+                    const query = search.value.trim().toLocaleLowerCase();
+                    let visibleCount = 0;
+                    bar.querySelectorAll('.city-chip:not([data-all-cities])').forEach(chip => {
+                        chip.hidden = !chip.textContent.toLocaleLowerCase().includes(query);
+                        if (!chip.hidden) visibleCount += 1;
+                    });
+                    document.getElementById('theater-city-search-count').textContent = query ? `${visibleCount} matches` : '';
+                });
+                return cities;
+            } catch (e) { console.log('No cities'); return []; }
+        }
+
+        function activateChip(el) {
+            document.querySelectorAll('.city-chip').forEach(c => c.classList.remove('active'));
+            el.classList.add('active');
+        }
+
+        document.querySelector('[data-all-cities]').addEventListener('click', event => {
+            TixifyLocation.clear();
+            activateChip(event.currentTarget);
+            loadTheaters();
+        });
+
+        async function loadTheaters() {
+            showLoading('theaters-grid');
+            try {
+                const theaters = await TheaterAPI.getAll();
+                renderTheaters(theaters);
+            } catch (e) {
+                showEmpty('theaters-grid', 'Could not load theaters');
+            }
+        }
+
+        async function loadTheatersByCity(cityId) {
+            showLoading('theaters-grid');
+            try {
+                const theaters = await TheaterAPI.getByCity(cityId);
+                renderTheaters(theaters);
+            } catch (e) {
+                showEmpty('theaters-grid', 'No theaters in this city');
+            }
+        }
+
+        function renderTheaters(theaters) {
+            const grid = document.getElementById('theaters-grid');
+            if (theaters.length === 0) { showEmpty('theaters-grid', 'No theaters found'); return; }
+            grid.innerHTML = theaters.map(t => `
+                <div class="card">
+                    <div class="card-body">
+                        <h3>🏛️ ${t.name}</h3>
+                        <p>📍 ${t.address || 'N/A'}</p>
+                        <p>🌆 ${t.city?.name || ''}, ${t.city?.state || ''}</p>
+                    </div>
+                    <div class="card-footer">
+                        <button type="button" class="btn btn-sm btn-outline" data-theater-id="${t.id}" aria-expanded="false">View Screens</button>
+                    </div>
+                    <div class="theater-screens" id="theater-screens-${t.id}" hidden></div>
+                </div>
+            `).join('');
+            grid.querySelectorAll('[data-theater-id]').forEach(button => {
+                button.addEventListener('click', () => viewScreens(Number(button.dataset.theaterId), button));
+            });
+        }
+
+        function showScreenMessage(panel, message, className = '') {
+            panel.replaceChildren();
+            const text = document.createElement('p');
+            text.className = className;
+            text.textContent = message;
+            panel.appendChild(text);
+        }
+
+        async function viewScreens(theaterId, button) {
+            const panel = document.getElementById(`theater-screens-${theaterId}`);
+            if (!panel) return;
+
+            if (!panel.hidden) {
+                panel.hidden = true;
+                button.setAttribute('aria-expanded', 'false');
+                button.textContent = 'View Screens';
+                return;
+            }
+
+            panel.hidden = false;
+            button.setAttribute('aria-expanded', 'true');
+            button.textContent = 'Hide Screens';
+            if (panel.dataset.loaded === 'true') return;
+
+            showScreenMessage(panel, 'Loading screens…', 'theater-screens-message');
+            try {
+                const screens = await ScreenAPI.getByTheater(theaterId);
+                panel.replaceChildren();
+                if (screens.length === 0) {
+                    showScreenMessage(panel, 'No screens have been added to this theater yet.', 'theater-screens-message');
+                    panel.dataset.loaded = 'true';
+                    return;
+                }
+
+                const heading = document.createElement('h4');
+                heading.textContent = 'Available screens';
+                const list = document.createElement('div');
+                list.className = 'theater-screen-list';
+                screens.forEach(screen => {
+                    const item = document.createElement('div');
+                    item.className = 'theater-screen-item';
+                    const name = document.createElement('span');
+                    name.className = 'theater-screen-name';
+                    name.textContent = screen.name || 'Screen';
+                    const seats = document.createElement('span');
+                    seats.className = 'theater-screen-seats';
+                    seats.textContent = `${screen.totalSeats ?? '—'} seats`;
+                    item.append(name, seats);
+                    list.appendChild(item);
+                });
+                panel.append(heading, list);
+                panel.dataset.loaded = 'true';
+            } catch (e) {
+                panel.replaceChildren();
+                showScreenMessage(panel, 'Could not load screens. Please try again.', 'theater-screens-message');
+                const retry = document.createElement('button');
+                retry.type = 'button';
+                retry.className = 'btn btn-sm btn-outline';
+                retry.textContent = 'Retry';
+                retry.addEventListener('click', () => {
+                    panel.dataset.loaded = 'false';
+                    panel.hidden = true;
+                    viewScreens(theaterId, button);
+                });
+                panel.appendChild(retry);
+            }
+        }
+
+        async function initTheaters() {
+            const cities = await loadCities();
+            const savedCity = TixifyLocation.get();
+            const selected = cities.find(city => Number(city.id) === Number(savedCity?.id));
+            if (selected) {
+                const chip = [...document.querySelectorAll('.city-chip')].find(button => button.textContent === selected.name);
+                chip?.click();
+            } else loadTheaters();
+        }
+        initTheaters();
+    </script>
+</body>
+</html>

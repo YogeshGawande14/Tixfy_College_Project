@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Set Up Admin - Tixify</title>
+    <link rel="stylesheet" href="../css/style.css?v=city-picker-modern-20261020">
+</head>
+<body class="page-auth">
+    <nav class="navbar">
+        <a href="../index.html" class="logo">Tixify</a>
+        <div class="nav-links">
+            <a href="../index.html">Home</a>
+            <a href="movies.html">Movies</a>
+        </div>
+        <div class="nav-user" id="nav-user"></div>
+    </nav>
+
+    <main class="auth-layout">
+        <aside class="auth-story">
+            <p class="eyebrow">FIRST-TIME SETUP</p>
+            <h1>Create your <span>admin account.</span></h1>
+            <p>This setup is available only until the first admin account is created. If you already have a Tixify account, use its email and current password to make it the first admin.</p>
+            <div class="auth-perks"><span>Manage movies and posters</span><span>Organize theaters and screens</span><span>Publish showtimes</span></div>
+        </aside>
+        <section class="card auth-card">
+            <div class="card-body" style="padding:2rem;">
+                <h2 style="text-align:center; margin-bottom:1.5rem; color:var(--white);">Create Admin Account</h2>
+                <p id="admin-setup-unavailable" hidden style="color:var(--text-muted); text-align:center;">
+                    An admin account is already set up. <a href="admin-login.html" style="color:var(--primary); font-weight:600;">Go to Admin Login</a>
+                </p>
+                <form id="admin-register-form" onsubmit="handleAdminRegister(event)">
+                    <div class="form-group">
+                        <label for="admin-name">Full name</label>
+                        <input type="text" id="admin-name" placeholder="Your name" autocomplete="name" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="admin-email">Email</label>
+                        <input type="email" id="admin-email" placeholder="admin@example.com" autocomplete="username" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="admin-phone">Phone</label>
+                        <input type="tel" id="admin-phone" placeholder="9876543210" autocomplete="tel">
+                    </div>
+                    <div class="form-group">
+                        <label for="admin-password">Password</label>
+                        <input type="password" id="admin-password" placeholder="Create a password" autocomplete="new-password" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="admin-password-confirm">Confirm password</label>
+                        <input type="password" id="admin-password-confirm" placeholder="Enter the password again" autocomplete="new-password" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-block" style="margin-top:.5rem;">Create Admin Account</button>
+                </form>
+                <p style="text-align:center; margin-top:1rem; color:var(--text-muted); font-size:.9rem;">
+                    Already have an admin account? <a href="admin-login.html" style="color:var(--primary); font-weight:600;">Admin Login</a>
+                </p>
+            </div>
+        </section>
+    </main>
+
+    <script src="../js/api.js?v=first-admin-registration-20261020"></script>
+    <script src="../js/utils.js"></script>
+    <script>
+        async function checkAdminSetup() {
+            try {
+                const available = await UserAPI.isAdminSetupAvailable();
+                if (!available) {
+                    document.getElementById('admin-register-form').hidden = true;
+                    document.getElementById('admin-setup-unavailable').hidden = false;
+                }
+            } catch (error) {
+                showToast(error.message || 'Could not check admin setup status.', 'error');
+            }
+        }
+
+        async function handleAdminRegister(event) {
+            event.preventDefault();
+            const password = document.getElementById('admin-password').value;
+            if (password !== document.getElementById('admin-password-confirm').value) {
+                showToast('Passwords do not match.', 'error');
+                return;
+            }
+
+            const account = {
+                name: document.getElementById('admin-name').value.trim(),
+                email: document.getElementById('admin-email').value.trim(),
+                phone: document.getElementById('admin-phone').value.trim(),
+                password
+            };
+            try {
+                const admin = await UserAPI.registerFirstAdmin(account);
+                setLoggedInUser(admin);
+                window.location.replace('admin.html');
+            } catch (error) {
+                showToast(error.message || 'Could not create the admin account.', 'error');
+            }
+        }
+
+        checkAdminSetup();
+    </script>
+</body>
+</html>

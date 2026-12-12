@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tixify</title>
+      <link rel="stylesheet" href="css/style.css?v=city-showcase-20261021" />
+  </head>
+  <body class="page-home">
+    <!-- NAVBAR -->
+    <nav class="navbar">
+      <a href="index.html" class="logo">Tixify</a>
+      <div class="nav-links">
+        <a href="index.html" class="active">Home</a>
+        <a href="pages/movies.html">Movies</a>
+        <a href="pages/theaters.html">Theaters</a>
+        <a href="pages/bookings.html">My Bookings</a>
+        <a href="pages/admin.html">Admin</a>
+      </div>
+      <div class="nav-user" id="nav-user"></div>
+    </nav>
+
+    <!-- CITY BAR -->
+    <div class="city-bar home-city-bar" id="city-bar">
+      <div class="home-city-control">
+        <span class="home-city-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M19 10.2c0 5.1-7 11-7 11s-7-5.9-7-11a7 7 0 1 1 14 0Z" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="10" r="2.4" stroke="currentColor" stroke-width="1.7"/></svg>
+        </span>
+        <span class="home-city-copy"><span class="home-city-label">YOUR LOCATION</span><strong id="home-city-current">Finding your city…</strong></span>
+        <span class="home-city-separator" aria-hidden="true"></span>
+        <div class="home-city-picker" id="home-city-picker">
+          <span class="home-city-select-label">Browse in</span>
+          <button class="home-city-trigger" id="home-city-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="home-city-menu" disabled>
+            <span id="home-city-selected">Loading cities…</span><span class="home-city-chevron" aria-hidden="true">⌄</span>
+          </button>
+          <div class="home-city-menu" id="home-city-menu" hidden>
+            <label class="home-city-search-wrap" for="home-city-search"><span aria-hidden="true">⌕</span><input type="search" id="home-city-search" placeholder="Search a city…" autocomplete="off"></label>
+            <div class="home-city-options" id="home-city-options" role="listbox" aria-label="Available cities"></div>
+            <p class="home-city-empty" id="home-city-empty" hidden>No cities match your search.</p>
+          </div>
+        </div>
+        <span class="home-city-note"><i></i> LOCAL SHOWS &amp; THEATRES</span>
+      </div>
+    </div>
+
+    <!-- HERO -->
+    <section class="hero">
+      <div class="hero-layout">
+        <div class="hero-copy">
+          <p class="eyebrow">YOUR NEXT MOVIE NIGHT STARTS HERE</p>
+          <h1>Make tonight a <span>movie night.</span></h1>
+          <p>Find the stories worth seeing, choose your seats and book a great night out in just a few clicks.</p>
+          <div class="search-bar">
+            <input type="search" id="search-input" placeholder="Search movies, genres or languages…" aria-label="Search movies" oninput="searchMovies()" onkeydown="if(event.key === 'Enter') searchMovies(true)" />
+            <button class="btn btn-primary" onclick="searchMovies(true)">Explore movies</button>
+          </div>
+          <div class="hero-highlights" aria-label="Tixify highlights"><span>Easy seat selection</span><span>Tickets in one place</span><span>Cinemas near you</span></div>
+        </div>
+        <aside class="hero-featured" id="featured-movie" aria-live="polite">
+          <div class="featured-poster-art" aria-hidden="true"><span class="featured-orbit"></span><span class="featured-light"></span><span class="featured-film-mark">TIXIFY<br><b>NOW SHOWING</b></span></div>
+          <div class="featured-copy"><span class="featured-kicker">FEATURED FILM</span><h2>Pick your next favourite</h2><p>Discover what’s showing in your city.</p></div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="home-spotlight container" id="home-spotlight" aria-label="Tixify spotlight" hidden></section>
+
+    <!-- MOVIES SECTION -->
+    <div class="container">
+      <div class="home-section-heading"><div><p class="eyebrow">ON THE BIG SCREEN</p><h2 class="section-title" id="home-movies-title">Now showing</h2></div><a class="home-see-all" href="pages/movies.html">Explore all movies <span aria-hidden="true">↗</span></a></div>
+      <div class="home-language-filters" id="home-language-filters" aria-label="Filter by language"></div>
+      <div class="grid grid-4" id="movies-grid"></div>
+    </div>
+    <div class="container home-language-sections" id="home-language-sections"></div>
+
+    <script src="js/api.js"></script>
+    <script src="js/utils.js"></script>
+    <script>
+      let allMovies = [];
+      let selectedCity = null;
+      let cityMovieIds = null;
+      let homeLanguage = "";
+      let spotlightMovies = [];
+      let spotlightIndex = 0;
+      let spotlightTimer = null;
+      let spotlightPaused = false;
+
+      async function loadCities() {
+        try {
+          const cities = await CityAPI.getAll();
+          const current = document.getElementById("home-city-current");
+          const trigger = document.getElementById("home-city-trigger");
+          const selected = document.getElementById("home-city-selected");
+          const menu = document.getElementById("home-city-menu");
+          const search = document.getElementById("home-city-search");
+          const options = document.getElementById("home-city-options");
+          const empty = document.getElementById("home-city-empty");
+          const closeMenu = (returnFocus = false) => {
+            menu.hidden = true;
+            trigger.setAttribute("aria-expanded", "false");
+            if (returnFocus) trigger.focus();
+          };
+          const renderOptions = (query = "") => {
+            const normalizedQuery = query.trim().toLocaleLowerCase();
+            let visibleCount = 0;
+            options.querySelectorAll(".home-city-option").forEach((option) => {
+              const matches = option.dataset.cityName.toLocaleLowerCase().includes(normalizedQuery);
+              option.hidden = !matches;
+              if (matches) visibleCount += 1;
+            });
+            empty.hidden = visibleCount > 0;
+          };
+          const chooseCity = (city, notify = false) => {
+            selectedCity = city;
+            if (city) TixifyLocation.set(city); else TixifyLocation.clear();
+            selected.textContent = city?.name || "All Maharashtra";
+            current.textContent = city?.name || "All Maharashtra";
+            options.querySelectorAll(".home-city-option").forEach((option) => {
+              const active = city ? Number(option.dataset.cityId) === Number(city.id) : option.dataset.allCities === "true";
+              option.setAttribute("aria-selected", String(active));
+              option.classList.toggle("is-selected", active);
+            });
+            search.value = "";
+            renderOptions();
+            closeMenu();
+            if (notify) showToast(city?.name ? `Browsing in ${city.name}` : "Browsing all Maharashtra cities", "info");
+            if (allMovies.length) refreshCityMovies();
+          };
+
+          options.replaceChildren();
+          if (cities.length) {
+            const allOption = document.createElement("button");
+            allOption.type = "button";
+            allOption.className = "home-city-option";
+            allOption.setAttribute("role", "option");
+            allOption.setAttribute("aria-selected", "false");
+            allOption.dataset.allCities = "true";
+            allOption.dataset.cityName = "all maharashtra";
+            allOption.innerHTML = '<span>All Maharashtra</span><span class="home-city-option-check" aria-hidden="true">✓</span>';
+            allOption.addEventListener("click", () => chooseCity(null, true));
+            options.append(allOption);
+            cities.forEach((city) => {
+              const option = document.createElement("button");
+              option.type = "button";
+              option.className = "home-city-option";
+              option.setAttribute("role", "option");
+              option.dataset.cityName = city.name;
+              option.dataset.cityId = city.id;
+              const name = document.createElement("span");
+              name.textContent = city.name;
+              const check = document.createElement("span");
+              check.className = "home-city-option-check";
+              check.setAttribute("aria-hidden", "true");
+              check.textContent = "✓";
+              option.append(name, check);
+              option.addEventListener("click", () => chooseCity(city, true));
+              option.addEventListener("keydown", (event) => {
+                if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+                event.preventDefault();
+                const visibleOptions = [...options.querySelectorAll(".home-city-option:not([hidden])")];
+                const index = visibleOptions.indexOf(option);
+                visibleOptions[(index + (event.key === "ArrowDown" ? 1 : -1) + visibleOptions.length) % visibleOptions.length]?.focus();
+              });
+              options.append(option);
+            });
+            trigger.disabled = false;
+            const savedCity = TixifyLocation.get();
+            chooseCity(cities.find((city) => Number(city.id) === Number(savedCity?.id)) || cities[0]);
+          } else {
+            current.textContent = "No cities available";
+            selected.textContent = "No cities available";
+          }
+          trigger.addEventListener("click", () => {
+            const opening = menu.hidden;
+            menu.hidden = !opening;
+            trigger.setAttribute("aria-expanded", String(opening));
+            if (opening) {
+              search.value = "";
+              renderOptions();
+              search.focus();
+            }
+          });
+          search.addEventListener("input", () => renderOptions(search.value));
+          search.addEventListener("keydown", (event) => {
+            if (event.key === "ArrowDown") {
+              event.preventDefault();
+              options.querySelector(".home-city-option:not([hidden])")?.focus();
+            }
+          });
+          document.addEventListener("pointerdown", (event) => {
+            if (!event.target.closest("#home-city-picker")) closeMenu();
+          });
+          document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape" && !menu.hidden) closeMenu(true);
+          });
+        } catch (e) {
+          document.getElementById("home-city-current").textContent = "City unavailable";
+          document.getElementById("home-city-selected").textContent = "Could not load cities";
+        }
+      }
+
+      async function loadMovies() {
+        showLoading("movies-grid");
+        try {
+          allMovies = await MovieAPI.getAll();
+          await refreshCityMovies();
+        } catch (e) {
+          showEmpty(
+            "movies-grid",
+            "Could not load movies. Is the backend running?",
+          );
+        }
+      }
+
+      function escapeHtml(value) {
+        return String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
+      }
+
+      function renderFeaturedMovie(movie) {
+        const featured = document.getElementById("featured-movie");
+        if (!movie) return;
+        featured.innerHTML = `
+          <a class="featured-poster-link" href="pages/movie-detail.html?id=${encodeURIComponent(movie.id)}" aria-label="View ${escapeHtml(movie.title)}">
+            <div class="featured-poster-art has-poster">
+              ${movie.posterUrl ? `<img src="${escapeHtml(movie.posterUrl)}" alt="${escapeHtml(movie.title)} poster" />` : '<span class="featured-orbit"></span><span class="featured-light"></span><span class="featured-film-mark">TIXIFY<br><b>NOW SHOWING</b></span>'}
+              <span class="featured-image-shade"></span><span class="featured-live-tag"><i></i> NOW SHOWING</span>
+            </div>
+          </a>
+          <div class="featured-copy"><div><span class="featured-kicker">TONIGHT’S PICK</span><h2>${escapeHtml(movie.title)}</h2><p>${escapeHtml([movie.genre, movie.language].filter(Boolean).join(" · ") || "A story worth seeing on the big screen")}</p></div><a class="featured-arrow" href="pages/movie-detail.html?id=${encodeURIComponent(movie.id)}" aria-label="Book ${escapeHtml(movie.title)}">↗</a></div>`;
+      }
+
+      function renderMovies(movies) {
+        const grid = document.getElementById("movies-grid");
+        if (movies.length === 0) {
+          showEmpty("movies-grid", "No movies found");
+          return;
+        }
+        grid.innerHTML = movies
+          .map(
+            (m) => `
+                <a href="pages/movie-detail.html?id=${encodeURIComponent(m.id)}" class="card movie-card">
+                    <div class="movie-card-poster">${m.posterUrl ? `<img src="${escapeHtml(m.posterUrl)}" alt="${escapeHtml(m.title)} poster" loading="lazy">` : '<span class="poster-placeholder" aria-hidden="true">✦</span>'}<span class="movie-card-overlay"><span>View film</span></span></div>
+                    <div class="card-body movie-card-body">
+                        <div class="movie-card-heading"><h3>${escapeHtml(m.title)}</h3>${m.rating ? `<span class="movie-rating">★ ${escapeHtml(m.rating)}</span>` : ""}</div>
+                        <p class="movie-card-description">${escapeHtml(m.description || "Discover this film at a cinema near you.")}</p>
+                        <div class="movie-card-badges">${m.genre ? `<span class="badge badge-genre">${escapeHtml(m.genre)}</span>` : ""}${m.language ? `<span class="badge badge-lang">${escapeHtml(m.language)}</span>` : ""}</div>
+                    </div>
+                    <div class="card-footer movie-card-footer"><span>${m.durationMinutes ? `${escapeHtml(m.durationMinutes)} min` : "Now showing"}</span><span class="movie-card-cta">Book tickets <b>→</b></span></div>
+                </a>
+            `,
+          )
+          .join("");
+        grid.querySelectorAll(".movie-card-poster img").forEach((image) => {
+          image.addEventListener("error", () => {
+            image.remove();
+            image.parentElement.classList.add("is-missing");
+          }, { once: true });
+        });
+      }
+
+      async function refreshCityMovies() {
+        try {
+          cityMovieIds = selectedCity ? new Set((await ShowAPI.getUpcomingByCity(selectedCity.id)).map((show) => show.movie?.id).filter(Boolean)) : null;
+        } catch (error) {
+          cityMovieIds = null;
+          showToast("Showtimes could not be loaded; showing the full movie catalogue.", "error");
+        }
+        const cityMovies = cityMovieIds ? allMovies.filter((movie) => cityMovieIds.has(movie.id)) : allMovies;
+        const hasNoCityShows = Boolean(selectedCity && cityMovieIds && cityMovies.length === 0);
+        const availableMovies = hasNoCityShows ? allMovies : cityMovies;
+        const title = document.getElementById("home-movies-title");
+        if (title) title.textContent = hasNoCityShows ? `Explore movies · no upcoming shows in ${selectedCity.name}` : selectedCity ? `Now showing in ${selectedCity.name}` : "Now showing";
+        renderFeaturedMovie(availableMovies[0] || allMovies[0]);
+        renderHomeLanguageFilters(availableMovies);
+        renderMovies(homeLanguage ? availableMovies.filter((movie) => movie.language === homeLanguage) : availableMovies);
+        renderLanguageSections(availableMovies);
+        renderSpotlight(availableMovies, hasNoCityShows);
+        if (document.getElementById("search-input").value.trim()) searchMovies();
+      }
+
+      function renderHomeLanguageFilters(movies) {
+        const root = document.getElementById("home-language-filters");
+        const languages = [...new Set(movies.map((movie) => languageKey(movie.language)).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+        root.innerHTML = ["", ...languages].map((language) => {
+          const value = language;
+          const label = value ? languageLabel(value) : "All languages";
+          return `<button type="button" class="language-chip${homeLanguage === value ? " is-active" : ""}" data-language="${escapeHtml(value)}">${escapeHtml(label)}</button>`;
+        }).join("");
+        root.querySelectorAll("[data-language]").forEach((button) => button.addEventListener("click", () => {
+          homeLanguage = button.dataset.language;
+          renderHomeLanguageFilters(movies);
+          renderMovies(homeLanguage ? movies.filter((movie) => languageKey(movie.language) === homeLanguage) : movies);
+          if (document.getElementById("search-input").value.trim()) searchMovies();
+        }));
+      }
+
+      function renderLanguageSections(movies) {
+        const root = document.getElementById("home-language-sections");
+        const languages = [...new Set(movies.map((movie) => languageKey(movie.language)).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+        root.innerHTML = languages.filter((language) => movies.filter((movie) => languageKey(movie.language) === language).length > 1).map((language) => {
+          const group = movies.filter((movie) => languageKey(movie.language) === language);
+          return `<section class="home-language-row"><div class="home-section-heading"><div><p class="eyebrow">DISCOVER BY LANGUAGE</p><h2>${escapeHtml(languageLabel(language))} movies</h2></div><a class="home-see-all" href="pages/movies.html?language=${encodeURIComponent(languageLabel(language))}">See all <span aria-hidden="true">↗</span></a></div><div class="home-poster-rail">${group.map((movie) => movieCardMarkup(movie)).join("")}</div></section>`;
+        }).join("");
+        bindPosterFallbacks(root);
+      }
+
+      function movieCardMarkup(m) {
+        return `<a href="pages/movie-detail.html?id=${encodeURIComponent(m.id)}" class="card movie-card"><div class="movie-card-poster">${m.posterUrl ? `<img src="${escapeHtml(m.posterUrl)}" alt="${escapeHtml(m.title)} poster" loading="lazy">` : '<span class="poster-placeholder" aria-hidden="true">✦</span>'}<span class="movie-card-overlay"><span>View film</span></span></div><div class="card-body movie-card-body"><div class="movie-card-heading"><h3>${escapeHtml(m.title)}</h3>${m.rating ? `<span class="movie-rating">★ ${escapeHtml(m.rating)}</span>` : ""}</div><div class="movie-card-badges">${m.genre ? `<span class="badge badge-genre">${escapeHtml(m.genre)}</span>` : ""}<span class="badge badge-lang">${escapeHtml(m.language || "Film")}</span></div></div><div class="card-footer movie-card-footer"><span>${m.durationMinutes ? `${escapeHtml(m.durationMinutes)} min` : "Now showing"}</span><span class="movie-card-cta">Book tickets <b>→</b></span></div></a>`;
+      }
+
+      function bindPosterFallbacks(root) {
+        root.querySelectorAll(".movie-card-poster img").forEach((image) => image.addEventListener("error", () => {
+          image.remove();
+          image.parentElement.classList.add("is-missing");
+        }, { once: true }));
+      }
+
+      function renderSpotlight(movies, noCityShowtimes = false) {
+        const root = document.getElementById("home-spotlight");
+        spotlightMovies = movies.slice(0, 5);
+        if (!spotlightMovies.length) { root.hidden = true; return; }
+        root.hidden = false;
+        spotlightIndex %= spotlightMovies.length;
+        const movie = spotlightMovies[spotlightIndex % spotlightMovies.length];
+        const imageMarkup = movie.posterUrl ? `<img src="${escapeHtml(movie.posterUrl)}" alt="" aria-hidden="true">` : "";
+        root.innerHTML = `<div class="spotlight-backdrop">${imageMarkup}</div><div class="spotlight-content"><span class="spotlight-tag"><i></i> TIXIFY SPOTLIGHT</span><p class="eyebrow">${escapeHtml(selectedCity?.name || "YOUR CITY")} · ${escapeHtml(movie.language || "CINEMA")}</p><h2>${escapeHtml(movie.title)}</h2><p>${escapeHtml(movie.description || "Discover this story on the big screen.")}</p><a class="btn btn-primary" href="pages/movie-detail.html?id=${encodeURIComponent(movie.id)}">${noCityShowtimes ? "Explore movie" : "View showtimes"} <span aria-hidden="true">→</span></a></div><div class="spotlight-controls"><button type="button" class="spotlight-pause" data-pause aria-label="${spotlightPaused ? "Resume" : "Pause"} spotlight rotation">${spotlightPaused ? "Play" : "Pause"}</button><button type="button" class="spotlight-arrow" data-step="-1" aria-label="Previous spotlight">‹</button><span>${String(spotlightIndex + 1).padStart(2, "0")} / ${String(spotlightMovies.length).padStart(2, "0")}</span><button type="button" class="spotlight-arrow" data-step="1" aria-label="Next spotlight">›</button></div>`;
+        root.querySelector("[data-pause]").addEventListener("click", () => {
+          spotlightPaused = !spotlightPaused;
+          renderSpotlight(spotlightMovies, noCityShowtimes);
+        });
+        root.querySelectorAll("[data-step]").forEach((button) => button.addEventListener("click", () => {
+          spotlightIndex = (spotlightIndex + Number(button.dataset.step) + spotlightMovies.length) % spotlightMovies.length;
+          renderSpotlight(spotlightMovies, noCityShowtimes);
+        }));
+        clearInterval(spotlightTimer);
+        if (spotlightMovies.length > 1 && !spotlightPaused && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) spotlightTimer = setInterval(() => {
+          spotlightIndex = (spotlightIndex + 1) % spotlightMovies.length;
+          renderSpotlight(spotlightMovies, noCityShowtimes);
+        }, 6500);
+      }
+
+      function searchMovies() {
+        const shouldScroll = arguments[0] === true;
+        const q = document
+          .getElementById("search-input")
+          .value.toLowerCase()
+          .trim();
+        const title = document.querySelector(".container .section-title");
+        const cityMovies = cityMovieIds ? allMovies.filter((movie) => cityMovieIds.has(movie.id)) : allMovies;
+        let filtered = homeLanguage ? cityMovies.filter((movie) => languageKey(movie.language) === homeLanguage) : cityMovies;
+        if (q) filtered = filtered.filter(
+          (m) => [m.title, m.genre, m.language, m.description].filter(Boolean).some(value => String(value).toLowerCase().includes(q)),
+        );
+        const languageSections = document.getElementById("home-language-sections");
+        const spotlight = document.getElementById("home-spotlight");
+        languageSections.hidden = Boolean(q);
+        spotlight.hidden = Boolean(q) || !spotlightMovies.length;
+        if (title) title.textContent = q ? `Search results · ${filtered.length}` : selectedCity ? `Now showing in ${selectedCity.name}` : "Now showing";
+        renderMovies(filtered);
+        if (shouldScroll) document.getElementById("movies-grid").scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+
+      loadCities();
+      loadMovies();
+    </script>
+  </body>
+</html>

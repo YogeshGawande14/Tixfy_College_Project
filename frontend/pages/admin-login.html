@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Login - Tixify</title>
+    <link rel="stylesheet" href="../css/style.css?v=city-picker-modern-20261020">
+</head>
+<body class="page-auth">
+    <nav class="navbar">
+        <a href="../index.html" class="logo">Tixify</a>
+        <div class="nav-links">
+            <a href="../index.html">Home</a>
+            <a href="movies.html">Movies</a>
+        </div>
+        <div class="nav-user" id="nav-user"></div>
+    </nav>
+
+    <main class="auth-layout">
+        <aside class="auth-story">
+            <p class="eyebrow">TIXIFY ADMIN</p>
+            <h1>Manage your <span>movie workspace.</span></h1>
+            <p>Sign in with an account that has the ADMIN role to manage movies, theaters, screens and shows.</p>
+            <div class="auth-perks"><span>Manage the movie catalog</span><span>Organize theaters and screens</span><span>Publish showtimes</span></div>
+        </aside>
+        <section class="card auth-card">
+            <div class="card-body" style="padding:2rem;">
+                <h2 style="text-align:center; margin-bottom:1.5rem; color:var(--white);">Admin Login</h2>
+                <form id="admin-login-form" onsubmit="handleAdminLogin(event)">
+                    <div class="form-group">
+                        <label for="admin-email">Admin email</label>
+                        <input type="email" id="admin-email" placeholder="admin@example.com" autocomplete="username" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="admin-password">Password</label>
+                        <input type="password" id="admin-password" placeholder="Enter your password" autocomplete="current-password" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-block" style="margin-top:.5rem;">Sign in as Admin</button>
+                </form>
+                <p style="text-align:center; margin-top:1rem; color:var(--text-muted); font-size:.9rem;">
+                    Customer? <a href="login.html" style="color:var(--primary); font-weight:600;">Use customer login</a>
+                </p>
+                <p id="admin-setup-option" hidden style="text-align:center; margin-top:.75rem; color:var(--text-muted); font-size:.9rem;">
+                    No admin account yet? <a href="admin-register.html" style="color:var(--primary); font-weight:600;">Set up the first admin</a>
+                </p>
+            </div>
+        </section>
+    </main>
+
+    <script src="../js/api.js?v=first-admin-registration-20261020"></script>
+    <script src="../js/utils.js"></script>
+    <script>
+        async function showAdminSetupOption() {
+            const option = document.getElementById('admin-setup-option');
+            try {
+                option.hidden = !(await UserAPI.isAdminSetupAvailable());
+            } catch (error) {
+                option.hidden = true;
+            }
+        }
+
+        async function handleAdminLogin(event) {
+            event.preventDefault();
+            const credentials = {
+                email: document.getElementById('admin-email').value.trim(),
+                password: document.getElementById('admin-password').value
+            };
+            try {
+                const user = await UserAPI.login(credentials);
+                if (String(user.role || '').toUpperCase() !== 'ADMIN') {
+                    showToast('This account does not have admin access.', 'error');
+                    return;
+                }
+                setLoggedInUser(user);
+                window.location.replace('admin.html');
+            } catch (error) {
+                showToast(error.message || 'Could not sign in. Check your credentials and try again.', 'error');
+            }
+        }
+
+        showAdminSetupOption();
+    </script>
+</body>
+</html>

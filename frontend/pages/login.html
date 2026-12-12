@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Tixify</title>
+    <link rel="stylesheet" href="../css/style.css?v=city-picker-modern-20261020">
+</head>
+<body class="page-auth">
+
+    <nav class="navbar">
+        <a href="../index.html" class="logo">Tixify</a>
+        <div class="nav-links">
+            <a href="../index.html">Home</a>
+            <a href="movies.html">Movies</a>
+        </div>
+        <div class="nav-user" id="nav-user"></div>
+    </nav>
+
+    <main class="auth-layout">
+        <aside class="auth-story"><p class="eyebrow">WELCOME TO TIXIFY</p><h1>Every great night starts with a <span>good story.</span></h1><p>Sign in to find a show, choose your seats and keep every ticket close at hand.</p><div class="auth-perks"><span>Discover movies and theatres</span><span>Choose your own seats</span><span>Keep bookings together</span></div></aside><section class="card auth-card">
+            <div class="card-body" style="padding: 2rem;">
+                <h2 style="text-align:center; margin-bottom: 1.5rem; color: var(--white);">Welcome Back 👋</h2>
+                <form id="login-form" onsubmit="handleLogin(event)">
+                    <div class="form-group">
+                        <label>Email</label>
+                        <input type="email" id="email" placeholder="you@example.com" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Password</label>
+                        <input type="password" id="password" placeholder="Enter your password" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-block" style="margin-top: 0.5rem;">Login</button>
+                </form>
+                <p style="text-align: center; margin-top: 1rem; color: var(--text-muted); font-size: 0.9rem;">
+                    Don't have an account? <a href="register.html" style="color: var(--primary); font-weight:600;">Sign Up</a>
+                </p>
+                <p style="text-align: center; margin-top: .75rem; color: var(--text-muted); font-size: 0.9rem;">
+                    Admin? <a href="admin-login.html" style="color: var(--primary); font-weight:600;">Sign in to the admin workspace</a>
+                </p>
+            </div></section></main>
+
+    <script src="../js/api.js"></script>
+    <script src="../js/utils.js"></script>
+    <script>
+        async function handleLogin(e) {
+            e.preventDefault();
+            const data = {
+                email: document.getElementById('email').value,
+                password: document.getElementById('password').value
+            };
+            try {
+                const user = await UserAPI.login(data);
+                if (String(user.role || 'USER').toUpperCase() === 'ADMIN') {
+                    showToast('This is an admin account. Please use Admin Login.', 'error');
+                    return;
+                }
+                setLoggedInUser(user);
+                showToast(`Welcome back, ${user.name}!`, 'success');
+                setTimeout(() => window.location.href = '../index.html', 1000);
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+    </script>
+</body>
+</html>

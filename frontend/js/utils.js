@@ -1,0 +1,231 @@
+// ===== TOAST NOTIFICATIONS =====
+function showToast(message, type = 'info') {
+    let container = document.querySelector('.toast-container');
+    if (!container) {
+        container = document.createElement('div');
+        container.className = 'toast-container';
+        document.body.appendChild(container);
+    }
+    const toast = document.createElement('div');
+    toast.className = `toast toast-${type}`;
+    toast.textContent = message;
+    container.appendChild(toast);
+    setTimeout(() => toast.remove(), 3000);
+}
+
+// ===== SESSION (simple localStorage) =====
+const TixifyLocation = {
+    get() {
+        try { return JSON.parse(localStorage.getItem('tixify_city') || 'null'); }
+        catch { return null; }
+    },
+    set(city) {
+        if (city?.id) localStorage.setItem('tixify_city', JSON.stringify({ id: city.id, name: city.name, state: city.state || '' }));
+    },
+    clear() { localStorage.removeItem('tixify_city'); }
+};
+
+const TixifyCityPicker = {
+    mount(container, cities, selectedId, onSelect, allLabel = 'All cities') {
+        if (typeof container === 'string') container = document.getElementById(container);
+        if (!container) return;
+        const selectedCity = cities.find(city => Number(city.id) === Number(selectedId)) || null;
+        const pickerId = `city-menu-${Math.random().toString(36).slice(2, 9)}`;
+        container.classList.add('tixify-city-picker');
+        container.replaceChildren();
+        const trigger = document.createElement('button');
+        trigger.type = 'button';
+        trigger.className = 'tixify-city-trigger';
+        trigger.setAttribute('aria-haspopup', 'listbox');
+        trigger.setAttribute('aria-expanded', 'false');
+        trigger.setAttribute('aria-controls', pickerId);
+        trigger.innerHTML = '<span class="tixify-city-trigger-label"></span><span class="tixify-city-chevron" aria-hidden="true">⌄</span>';
+        const label = trigger.querySelector('.tixify-city-trigger-label');
+        label.textContent = selectedCity?.name || allLabel;
+        const menu = document.createElement('div');
+        menu.className = 'tixify-city-menu';
+        menu.id = pickerId;
+        menu.hidden = true;
+        const search = document.createElement('input');
+        search.type = 'search';
+        search.className = 'tixify-city-search';
+        search.placeholder = 'Search a city…';
+        search.setAttribute('aria-label', 'Search cities');
+        const options = document.createElement('div');
+        options.className = 'tixify-city-options';
+        options.setAttribute('role', 'listbox');
+        options.setAttribute('aria-label', 'Available cities');
+        const choices = [{ city: null, name: allLabel }, ...cities.map(city => ({ city, name: city.name }))];
+        const buttons = choices.map(({ city, name }) => {
+            const option = document.createElement('button');
+            option.type = 'button';
+            option.className = 'tixify-city-option';
+            option.setAttribute('role', 'option');
+            option.setAttribute('aria-selected', String(city ? Number(city.id) === Number(selectedCity?.id) : !selectedCity));
+            option.dataset.cityName = name.toLocaleLowerCase();
+            const nameNode = document.createElement('span');
+            nameNode.textContent = name;
+            const check = document.createElement('span');
+            check.className = 'tixify-city-check';
+            check.textContent = '✓';
+            option.append(nameNode, check);
+            option.addEventListener('click', () => {
+                label.textContent = city?.name || allLabel;
+                menu.hidden = true;
+                trigger.setAttribute('aria-expanded', 'false');
+                search.value = '';
+                buttons.forEach(button => button.setAttribute('aria-selected', String(button === option)));
+                buttons.forEach(button => button.hidden = false);
+                onSelect(city);
+            });
+            options.appendChild(option);
+            return option;
+        });
+        const updateOptions = () => {
+            const query = search.value.trim().toLocaleLowerCase();
+            let visible = 0;
+            buttons.forEach(button => {
+                button.hidden = !button.dataset.cityName.includes(query);
+                if (!button.hidden) visible += 1;
+            });
+            empty.hidden = visible > 0;
+        };
+        const empty = document.createElement('p');
+        empty.className = 'tixify-city-empty';
+        empty.textContent = 'No cities match your search.';
+        empty.hidden = true;
+        menu.append(search, options, empty);
+        container.append(trigger, menu);
+        trigger.addEventListener('click', () => {
+            menu.hidden = !menu.hidden;
+            trigger.setAttribute('aria-expanded', String(!menu.hidden));
+            if (!menu.hidden) { search.value = ''; updateOptions(); search.focus(); }
+        });
+        search.addEventListener('input', updateOptions);
+        document.addEventListener('pointerdown', event => {
+            if (!event.target.closest(`#${pickerId}`) && !event.target.closest(`#${container.id}`)) {
+                menu.hidden = true;
+                trigger.setAttribute('aria-expanded', 'false');
+            }
+        });
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && !menu.hidden) {
+                menu.hidden = true;
+                trigger.setAttribute('aria-expanded', 'false');
+                trigger.focus();
+            }
+        });
+    }
+};
+
+function languageKey(language) {
+    return String(language ?? '').trim().toLocaleLowerCase();
+}
+
+function languageLabel(language) {
+    return String(language ?? '').trim().toLocaleLowerCase().replace(/(^|\s)(\p{L})/gu, (_, gap, letter) => `${gap}${letter.toLocaleUpperCase()}`);
+}
+
+const TixifyLanguages = [
+    'Assamese', 'Bengali', 'Bhojpuri', 'Bodo', 'Chhattisgarhi', 'Dogri', 'English', 'Gujarati',
+    'Haryanvi', 'Hindi', 'Kannada', 'Kashmiri', 'Konkani', 'Magahi', 'Maithili', 'Malayalam',
+    'Manipuri', 'Marathi', 'Nepali', 'Odia', 'Punjabi', 'Rajasthani', 'Sanskrit', 'Santali',
+    'Sindhi', 'Tamil', 'Telugu', 'Tulu', 'Urdu'
+];
+
+function setLoggedInUser(user) {
+    localStorage.setItem('bms_user', JSON.stringify(user));
+    updateNavUser();
+}
+
+function getLoggedInUser() {
+    const u = localStorage.getItem('bms_user');
+    return u ? JSON.parse(u) : null;
+}
+
+function logout() {
+    localStorage.removeItem('bms_user');
+    updateNavUser();
+    showToast('Logged out successfully', 'success');
+    // Redirect to home if on a protected page
+    if (window.location.pathname.includes('/pages/admin.html')) {
+        window.location.href = 'admin-login.html';
+    } else if (window.location.pathname.includes('bookings')) {
+        window.location.href = '../index.html';
+    }
+}
+
+function updateNavUser() {
+    const navUser = document.getElementById('nav-user');
+    const user = getLoggedInUser();
+    const adminLink = document.querySelector('.nav-links a[href$="admin.html"]');
+    if (adminLink) {
+        adminLink.hidden = !(user && String(user.role || '').toUpperCase() === 'ADMIN');
+    }
+    if (!navUser) return;
+    if (user) {
+        navUser.innerHTML = `
+            <span style="color: var(--text-muted); font-size: 0.9rem;">Hi, <strong style="color: var(--white)">${user.name}</strong></span>
+            <button class="btn btn-sm btn-outline" onclick="logout()">Logout</button>
+        `;
+    } else {
+        navUser.innerHTML = `
+            <a href="${getPagePath('pages/login.html')}" class="btn btn-sm btn-outline">Login</a>
+            <a href="${getPagePath('pages/register.html')}" class="btn btn-sm btn-primary">Sign Up</a>
+        `;
+    }
+}
+
+// Helper to resolve paths whether we're in root or pages/
+function getPagePath(path) {
+    if (window.location.pathname.includes('/pages/')) {
+        return path.replace('pages/', '').replace('../', '');
+        // we're inside pages/, so relative paths differ
+    }
+    return path;
+}
+
+function getBasePath() {
+    return window.location.pathname.includes('/pages/') ? '../' : './';
+}
+
+// ===== LOADING SPINNER =====
+function showLoading(containerId) {
+    const el = document.getElementById(containerId);
+    if (el) el.innerHTML = '<div class="loading-center"><div class="spinner"></div></div>';
+}
+
+function showEmpty(containerId, message = 'No data found') {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    const state = document.createElement('div');
+    state.className = 'empty-state';
+    const icon = document.createElement('div');
+    icon.className = 'icon';
+    icon.textContent = '🎬';
+    const text = document.createElement('p');
+    text.textContent = message;
+    state.append(icon, text);
+    el.replaceChildren(state);
+}
+
+// ===== MODAL HELPERS =====
+function openModal(modalId) {
+    document.getElementById(modalId)?.classList.add('active');
+}
+
+function closeModal(modalId) {
+    document.getElementById(modalId)?.classList.remove('active');
+}
+
+// Close modal on overlay click
+document.addEventListener('click', (e) => {
+    if (e.target.classList.contains('modal-overlay')) {
+        e.target.classList.remove('active');
+    }
+});
+
+// ===== ON LOAD =====
+document.addEventListener('DOMContentLoaded', () => {
+    updateNavUser();
+});

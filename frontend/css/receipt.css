@@ -1,0 +1,84 @@
+.receipt-page { min-height: 100vh; background: radial-gradient(ellipse at 50% 24%, rgba(226,55,68,.15), transparent 43%), #111318; }
+.receipt-page-main { width: min(980px, calc(100% - 2rem)); margin: 0 auto; padding: 3rem 0 5rem; }
+.receipt-heading { text-align: center; margin: 0 auto 2rem; }
+.receipt-check { display: inline-grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; color: #07140d; background: #75e2a3; font-weight: 900; box-shadow: 0 0 30px rgba(117,226,163,.25); }
+.receipt-heading .eyebrow { margin-top: 1rem; color: #ff7b86; font-size: .72rem; font-weight: 800; letter-spacing: .2em; }
+.receipt-heading h1 { margin: .35rem 0; font-size: clamp(1.8rem, 4vw, 2.7rem); letter-spacing: -.045em; }
+.receipt-heading > p:last-child { color: var(--text-muted); }
+.receipt-email-status { max-width: 720px; margin: 0 auto 1.25rem; padding: .9rem 1rem; border: 1px solid rgba(255,190,90,.35); border-radius: 12px; background: rgba(255,190,90,.08); color: #ffd28a; text-align: center; }
+.receipt-email-status.is-sent { border-color: rgba(117,226,163,.35); background: rgba(117,226,163,.08); color: #9af0ba; }
+.ticket-card { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 270px; overflow: hidden; border: 1px solid rgba(255,255,255,.1); border-radius: 24px; background: linear-gradient(135deg, #22242b, #181a20 62%); box-shadow: 0 28px 85px rgba(0,0,0,.42); }
+.ticket-main { padding: clamp(1.4rem, 4vw, 2.8rem); }
+.ticket-brand-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.ticket-brand { color: #ff6876; font-size: 1.35rem; font-weight: 900; letter-spacing: -.06em; }
+.ticket-brand span { padding-left: .2rem; color: #fff; font-size: .8em; }
+.ticket-label, .ticket-kicker, .ticket-details span, .ticket-bottom-row span { color: #999ba6; font-size: .68rem; font-weight: 800; letter-spacing: .16em; }
+.ticket-status { display: inline-flex; align-items: center; gap: .45rem; margin: 2rem 0 1rem; padding: .35rem .65rem; border: 1px solid rgba(117,226,163,.25); border-radius: 999px; color: #83e7aa; background: rgba(117,226,163,.08); font-size: .72rem; font-weight: 800; }
+.ticket-status-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.ticket-card.is-cancelled .ticket-status { color: #ff8290; background: rgba(226,55,68,.1); border-color: rgba(226,55,68,.3); }
+.ticket-kicker { margin-bottom: .45rem; }
+.ticket-main h2 { font-size: clamp(1.7rem, 4vw, 2.55rem); line-height: 1.12; letter-spacing: -.04em; }
+.ticket-venue { margin-top: .5rem; color: #c5c6ce; font-size: .95rem; }
+.ticket-details { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem 1rem; margin-top: 2rem; }
+.ticket-details div, .ticket-bottom-row > div { display: grid; gap: .3rem; }
+.ticket-details strong { color: #f4f4f6; font-size: .9rem; font-weight: 650; }
+.receipt-seat-separator { padding: 0 .4rem; color: #ff6876; }
+.ticket-divider { position: relative; display: flex; align-items: center; gap: .75rem; margin: 1.6rem -2.8rem 1.3rem; }
+.ticket-divider::before, .ticket-divider::after { content: ''; flex: 1; border-top: 1px dashed rgba(255,255,255,.2); }
+.ticket-divider span { position: absolute; left: -9px; width: 18px; height: 18px; border-radius: 50%; background: #111318; }
+.ticket-divider span:last-child { left: auto; right: -9px; }
+.ticket-bottom-row { display: flex; justify-content: space-between; gap: 1rem; }
+.ticket-code { color: #fff; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 1.1rem; letter-spacing: .08em; }
+.ticket-total { text-align: right; }
+.ticket-total strong { color: #ff7b86; font-size: 1.2rem; }
+.ticket-booked-at { margin-top: 1.2rem; color: #8c8e98; font-size: .72rem; }
+.ticket-qr-panel { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2rem 1.4rem; border-left: 1px dashed rgba(255,255,255,.18); text-align: center; background: rgba(255,255,255,.025); }
+.ticket-qr-panel::before, .ticket-qr-panel::after { content: ''; position: absolute; left: -12px; width: 24px; height: 24px; border-radius: 50%; background: #111318; }
+.ticket-qr-panel::before { top: -12px; }
+.ticket-qr-panel::after { bottom: -12px; }
+.ticket-qr-frame { display: grid; place-items: center; width: 208px; height: 208px; padding: 16px; border-radius: 18px; background: #fff; box-shadow: 0 12px 40px rgba(0,0,0,.25); }
+.ticket-qr-frame img, .ticket-qr-frame canvas { display: block; max-width: 100%; height: auto; }
+.ticket-qr-frame img { image-rendering: pixelated; }
+.ticket-qr-frame .qr-unavailable { display: grid; place-items: center; color: #15171c; font-family: ui-monospace, monospace; font-size: .8rem; overflow-wrap: anywhere; }
+.ticket-scan-title { margin-top: 1.1rem; color: #fff; font-weight: 800; }
+.ticket-scan-copy { max-width: 210px; margin-top: .25rem; color: #a1a3ad; font-size: .78rem; }
+.receipt-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
+.receipt-actions[hidden] { display: none; }
+.receipt-actions .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; }
+.receipt-email-composer { display: grid; gap: .45rem; width: min(100%, 620px); margin: 0 auto .25rem; text-align: left; }
+.receipt-email-composer label { color: #f2f2f5; font-size: .88rem; font-weight: 750; }
+.receipt-email-composer label span { color: #9395a0; font-size: .8rem; font-weight: 500; }
+.receipt-email-composer textarea { width: 100%; min-height: 76px; resize: vertical; padding: .8rem .9rem; border: 1px solid rgba(255,255,255,.13); border-radius: 12px; outline: 0; background: #191a20; color: #f7f7fa; font: inherit; font-size: .88rem; }
+.receipt-email-composer textarea:focus { border-color: rgba(0,229,255,.55); box-shadow: 0 0 0 3px rgba(0,229,255,.08); }
+.receipt-email-composer textarea::placeholder { color: #858792; }
+.receipt-email-composer p { margin: 0; color: #9698a3; font-size: .76rem; }
+.btn-quiet { padding: .6rem 1.2rem; border: 1px solid rgba(255,255,255,.12); border-radius: 8px; color: #eaeaea; background: rgba(255,255,255,.04); font-weight: 650; }
+.btn-quiet:hover { background: rgba(255,255,255,.1); }
+.booking-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .5rem; margin-top: .6rem; }
+.receipt-loading, .receipt-error { display: grid; justify-items: center; gap: .8rem; min-height: 220px; align-content: center; color: var(--text-muted); text-align: center; }
+.receipt-error h2 { color: #fff; }
+.receipt-error p { max-width: 540px; }
+.receipt-spinner { width: 34px; height: 34px; border: 3px solid rgba(255,255,255,.12); border-top-color: #ff6876; border-radius: 50%; animation: receipt-spin .8s linear infinite; }
+@keyframes receipt-spin { to { transform: rotate(360deg); } }
+@media (max-width: 720px) {
+    .receipt-page-main { padding-top: 2rem; }
+    .ticket-card { grid-template-columns: 1fr; }
+    .ticket-qr-panel { border-top: 1px dashed rgba(255,255,255,.18); border-left: 0; }
+    .ticket-qr-panel::before, .ticket-qr-panel::after { top: -12px; bottom: auto; }
+    .ticket-qr-panel::before { left: -12px; }
+    .ticket-qr-panel::after { left: auto; right: -12px; }
+    .ticket-divider { margin-right: -1.4rem; margin-left: -1.4rem; }
+}
+@media print {
+    @page { size: A4 portrait; margin: 14mm; }
+    body.receipt-page { color: #16171b; background: #fff; }
+    .receipt-page .navbar, .receipt-heading, .receipt-actions { display: none !important; }
+    .receipt-page-main { width: 100%; padding: 0; }
+    .ticket-card { color: #16171b; border: 1px solid #d5d5da; background: #fff; box-shadow: none; break-inside: avoid; }
+    .ticket-main h2, .ticket-details strong, .ticket-code, .ticket-scan-title { color: #16171b; }
+    .ticket-venue, .ticket-booked-at, .ticket-scan-copy { color: #555; }
+    .ticket-details span, .ticket-bottom-row span, .ticket-label, .ticket-kicker { color: #666; }
+    .ticket-qr-panel { border-color: #bbb; background: #fff; }
+    .ticket-qr-panel::before, .ticket-qr-panel::after, .ticket-divider span { background: #fff; }
+    .ticket-divider::before, .ticket-divider::after { border-color: #aaa; }
+}

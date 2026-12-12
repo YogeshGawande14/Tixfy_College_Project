@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#111318">
+    <title>Your Tixify ticket</title>
+    <link rel="stylesheet" href="../css/style.css?v=city-picker-modern-20261020">
+    <link rel="stylesheet" href="../css/receipt.css">
+</head>
+<body class="receipt-page">
+    <nav class="navbar">
+        <a href="../index.html" class="logo">Tixify</a>
+        <div class="nav-links">
+            <a href="../index.html">Home</a>
+            <a href="movies.html">Movies</a>
+            <a href="bookings.html" class="active">My Bookings</a>
+        </div>
+        <div class="nav-user" id="nav-user"></div>
+    </nav>
+
+    <main class="receipt-page-main">
+        <div class="receipt-heading">
+            <span class="receipt-check" aria-hidden="true">✓</span>
+            <p class="eyebrow">BOOKING CONFIRMED</p>
+            <h1>Your movie night is booked.</h1>
+            <p>Keep this ticket handy and show the QR code at the entrance.</p>
+        </div>
+        <p id="receipt-email-status" class="receipt-email-status" aria-live="polite" hidden></p>
+        <div id="receipt-content" aria-live="polite">
+            <div class="receipt-loading"><span class="receipt-spinner"></span><p>Preparing your ticket…</p></div>
+        </div>
+        <div class="receipt-actions" id="receipt-actions" hidden>
+            <div class="receipt-email-composer">
+                <label for="receipt-custom-message">Add a message <span>(optional)</span></label>
+                <textarea id="receipt-custom-message" maxlength="1000" rows="3" placeholder="Add a short note to your email…"></textarea>
+                <p>Your ticket PDF with the entry QR code will be attached.</p>
+            </div>
+            <button class="btn btn-primary" id="send-email-btn" type="button" onclick="sendBookingEmail()">Email me my ticket</button>
+            <button class="btn btn-primary" type="button" onclick="window.print()">Print / Save ticket</button>
+            <a class="btn btn-quiet" href="bookings.html">My bookings</a>
+            <a class="btn btn-quiet" href="../index.html">Back to Tixify</a>
+        </div>
+    </main>
+
+    <script src="../js/api.js"></script>
+    <script src="../js/utils.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script>
+        const receiptParams = new URLSearchParams(window.location.search);
+        const receiptId = receiptParams.get('id');
+
+        const emailStatus = document.getElementById('receipt-email-status');
+        if (receiptParams.has('emailSent')) {
+            const wasSent = receiptParams.get('emailSent') === 'true';
+            emailStatus.hidden = false;
+            emailStatus.classList.toggle('is-sent', wasSent);
+            emailStatus.textContent = wasSent
+                ? 'Confirmation email sent to your registered email address.'
+                : 'Booking confirmed. Email delivery is not configured; your ticket is ready below.';
+        }
+
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, character => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[character]));
+        }
+
+        function formatShowDate(value) {
+            if (!value) return 'Date to be confirmed';
+            return new Date(`${value}T00:00:00`).toLocaleDateString(undefined, {
+                weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+            });
+        }
+
+        function renderReceipt(receipt) {
+            const code = receipt.bookingCode || `TIX-${String(receipt.bookingId).padStart(6, '0')}`;
+            const seats = (receipt.seatNumbers || []).map(escapeHtml).join('<span class="receipt-seat-separator">·</span>') || 'Seat details unavailable';
+            const statusClass = receipt.status === 'CANCELLED' ? 'is-cancelled' : 'is-confirmed';
+            const bookedAt = receipt.bookedAt ? new Date(receipt.bookedAt).toLocaleString() : 'Just now';
+
+            document.getElementById('receipt-content').innerHTML = `
+                <article class="ticket-card ${statusClass}">
+                    <div class="ticket-main">
+                        <div class="ticket-brand-row"><span class="ticket-brand">Tixify<span>✦</span></span><span class="ticket-label">MOVIE TICKET</span></div>
+                        <div class="ticket-status"><span class="ticket-status-dot"></span>${escapeHtml(receipt.status || 'CONFIRMED')}</div>
+                        <p class="ticket-kicker">ADMIT ONE · ${escapeHtml(receipt.customerName || 'MOVIEGOER')}</p>
+                        <h2>${escapeHtml(receipt.movieTitle || 'Your movie')}</h2>
+                        <p class="ticket-venue">${escapeHtml(receipt.theaterName || 'Theater')} · ${escapeHtml(receipt.cityName || '')}</p>
+                        <div class="ticket-details">
+                            <div><span>DATE</span><strong>${escapeHtml(formatShowDate(receipt.showDate))}</strong></div>
+                            <div><span>SHOWTIME</span><strong>${escapeHtml((receipt.startTime || '').slice(0, 5) || 'TBA')}${receipt.endTime ? ` – ${escapeHtml(receipt.endTime.slice(0, 5))}` : ''}</strong></div>
+                            <div><span>SCREEN</span><strong>${escapeHtml(receipt.screenName || 'TBA')}</strong></div>
+                            <div><span>SEATS</span><strong>${seats}</strong></div>
+                        </div>
+                        <div class="ticket-divider"><span></span><span></span></div>
+                        <div class="ticket-bottom-row"><div><span>BOOKING REFERENCE</span><strong class="ticket-code">${escapeHtml(code)}</strong></div><div class="ticket-total"><span>TOTAL PAID</span><strong>₹${escapeHtml(Number(receipt.totalPrice || 0).toFixed(2))}</strong></div></div>
+                        <p class="ticket-booked-at">Booked ${escapeHtml(bookedAt)}</p>
+                    </div>
+                    <aside class="ticket-qr-panel">
+                        <div class="ticket-qr-frame"><div id="receipt-qr" role="img" aria-label="Entry QR code for booking ${escapeHtml(code)}"></div></div>
+                        <p class="ticket-scan-title">Scan at the entrance</p>
+                        <p class="ticket-scan-copy">This QR code contains your booking reference.</p>
+                    </aside>
+                </article>`;
+
+            const qrTarget = document.getElementById('receipt-qr');
+            if (window.QRCode) {
+                new QRCode(qrTarget, {
+                    text: JSON.stringify({ app: 'Tixify', booking: code }),
+                    width: 176,
+                    height: 176,
+                    colorDark: '#15171c',
+                    colorLight: '#ffffff',
+                    correctLevel: QRCode.CorrectLevel.H
+                });
+            } else {
+                qrTarget.classList.add('qr-unavailable');
+                qrTarget.textContent = code;
+            }
+            document.getElementById('receipt-actions').hidden = false;
+        }
+
+        async function sendBookingEmail() {
+            const user = getLoggedInUser();
+            const button = document.getElementById('send-email-btn');
+            button.disabled = true;
+            button.textContent = 'Sending email…';
+            try {
+                const customMessage = document.getElementById('receipt-custom-message').value.trim();
+                const result = await BookingAPI.sendConfirmationEmail(receiptId, user.id, customMessage);
+                emailStatus.hidden = false;
+                emailStatus.classList.toggle('is-sent', result.emailSent === true);
+                emailStatus.textContent = result.emailSent
+                    ? `Confirmation email and ticket PDF sent to ${user.email}.`
+                    : 'Email could not be sent. Check that SMTP is enabled and the Gmail App Password is set in IntelliJ.';
+                button.textContent = result.emailSent ? 'Email sent' : 'Try email again';
+            } catch (error) {
+                emailStatus.hidden = false;
+                emailStatus.classList.remove('is-sent');
+                emailStatus.textContent = error.message || 'Could not send the email. Please try again.';
+                button.textContent = 'Try email again';
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        async function loadReceipt() {
+            const user = getLoggedInUser();
+            if (!user) {
+                window.location.href = 'login.html';
+                return;
+            }
+            if (!receiptId || !/^\d+$/.test(receiptId)) {
+                document.getElementById('receipt-content').innerHTML = '<div class="receipt-error"><h2>Ticket not found</h2><p>Open a receipt from My Bookings or make a new booking.</p><a class="btn btn-primary" href="bookings.html">Go to my bookings</a></div>';
+                return;
+            }
+
+            try {
+                const receipt = await BookingAPI.getReceipt(receiptId, user.id);
+                renderReceipt(receipt);
+            } catch (error) {
+                document.getElementById('receipt-content').innerHTML = `<div class="receipt-error"><h2>We couldn’t load this ticket</h2><p>${escapeHtml(error.message)}</p><a class="btn btn-primary" href="bookings.html">Go to my bookings</a></div>`;
+            }
+        }
+
+        loadReceipt();
+    </script>
+</body>
+</html>
