@@ -56,6 +56,22 @@ export const api = {
   getOwnerShows: () => request('/owner/shows'),
   addShow: (data) => request('/owner/shows', json('POST', data)),
   getOwnerBookings: () => request('/owner/bookings'),
+
+  // Temporary Seat Locking (5 minutes)
+  lockSeats: (data) => request('/seat-locks/lock', json('POST', data)),
+  releaseSeats: (data) => request('/seat-locks/release', json('POST', data)),
+  activeSeatLocks: (showId) => request(`/seat-locks/show/${showId}`),
+
+  // CrowdSense & Alternative Show Finder
+  crowdSense: (showId) => request(`/shows/${showId}/crowdsense`),
+  alternativeShows: (showId) => request(`/shows/${showId}/alternatives`),
+
+  // Friends Discussion & Group Booking
+  discussions: () => request('/discussions'),
+  discussion: (id) => request(`/discussions/${id}`),
+  createDiscussion: (data) => request('/discussions', json('POST', data)),
+  postMessage: (id, data) => request(`/discussions/${id}/messages`, json('POST', data)),
+  voteMovie: (id, data) => request(`/discussions/${id}/vote`, json('POST', data)),
 };
 
 export const API_BASE_URL = baseUrl;

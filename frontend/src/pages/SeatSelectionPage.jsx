@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, LoaderCircle } from 'lucide-react';
+import { ArrowRight, LoaderCircle, Lock } from 'lucide-react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import Navbar from '../components/Navbar.jsx';
 import SeatGrid from '../components/SeatGrid.jsx';
 
-/** Seat selection page for a chosen show. */
+/** Seat selection page with 5-minute temporary seat locking. */
 export default function SeatSelectionPage() {
   const { showId } = useParams();
   const { state } = useLocation();
@@ -14,6 +14,7 @@ export default function SeatSelectionPage() {
   const [seats, setSeats] = useState([]);
   const [chosen, setChosen] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -29,27 +30,51 @@ export default function SeatSelectionPage() {
     );
   }
 
-  function proceed() {
+  async function proceed() {
+    const userId = localStorage.getItem('tixify-user-id');
     const selectedSeats = seats.filter((s) => chosen.includes(s.id));
-    navigate('/booking/confirm', {
-      state: { movie: state?.movie, show: state?.show || { id: showId }, seats: selectedSeats },
-    });
+    if (!userId) {
+      setError('Please sign in first so your seats can be held for 5 minutes.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const lock = await api.lockSeats({
+        userId: Number(userId),
+        showId: Number(showId),
+        seatIds: chosen.map(Number),
+      });
+      navigate('/booking/confirm', {
+        state: {
+          movie: state?.movie,
+          show: state?.show || { id: showId },
+          seats: selectedSeats,
+          expiresAt: lock?.expiresAt,
+        },
+      });
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
     <div className="app-shell">
       <Navbar />
       <main className="section">
-        <span className="eyebrow">SELECT SEATS</span>
+        <span className="eyebrow">SELECT SEATS · 5-MIN HOLD</span>
         <h2>{state?.movie?.title || `Show #${showId}`}</h2>
-        {error && <div className="alert"><b>Error</b><span>{error}</span></div>}
+        <p className="muted"><Lock size={14} /> Selected seats are temporarily locked for 5 minutes while you confirm.</p>
+        {error && <div className="alert"><b>Notice</b><span>{error}</span></div>}
         {loading ? (
           <div className="loading"><LoaderCircle className="spin" /> Loading available seats…</div>
         ) : (
           <>
             <SeatGrid seats={seats} chosen={chosen} onToggle={toggleSeat} />
-            <button disabled={!chosen.length} onClick={proceed} className="primary-btn book-btn">
-              Continue ({chosen.length} seat{chosen.length === 1 ? '' : 's'}) <ArrowRight size={16} />
+            <button disabled={busy || !chosen.length} onClick={proceed} className="primary-btn book-btn">
+              {busy ? 'Locking seats…' : `Hold & Continue (${chosen.length} seat${chosen.length === 1 ? '' : 's'})`} <ArrowRight size={16} />
             </button>
           </>
         )}
