@@ -223,7 +223,9 @@
                 }
                 setLoggedInUser(user);
                 showToast(`Welcome back, ${user.name}!`, 'success');
-                setTimeout(() => window.location.href = '../index.html', 1000);
+                const returnTo = new URLSearchParams(window.location.search).get('returnTo');
+                const destination = returnTo && returnTo.startsWith('../pages/') ? returnTo : '../index.html';
+                setTimeout(() => window.location.replace(destination), 700);
             } catch (err) {
                 showToast(err.message, 'error');
             }

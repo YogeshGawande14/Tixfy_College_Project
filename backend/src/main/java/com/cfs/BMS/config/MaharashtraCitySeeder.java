@@ -5,12 +5,14 @@ import com.cfs.BMS.repository.CityRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
+import org.springframework.core.annotation.Order;
 
 import java.util.List;
 
 /** Adds Maharashtra city choices without replacing cities already stored by the admin. */
 @Component
 @RequiredArgsConstructor
+@Order(1)
 public class MaharashtraCitySeeder implements CommandLineRunner {
 
     private static final List<String> MAHARASHTRA_CITIES = List.of(

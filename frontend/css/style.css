@@ -1486,3 +1486,12 @@ h1, h2, h3, h4, .logo { font-family: "Plus Jakarta Sans", Inter, ui-sans-serif, 
 .watch-party-poll-option.is-voted { border-color:rgba(255,46,99,.7); }
 .watch-party-invite-box[hidden] { display:none; }
 .watch-party-split-estimate { margin:.35rem 0 0; color:#9de8d0; font-size:.78rem; }
+
+/* Keep the account actions visible while the navigation adapts to the screen. */
+.navbar .nav-links { flex:1 1 auto; min-width:0; justify-content:center; overflow-x:auto; scrollbar-width:none; }
+.navbar .nav-links::-webkit-scrollbar { display:none; }
+.navbar .nav-user { flex:0 0 auto; min-width:max-content; margin-left:auto; white-space:nowrap; z-index:1001; }
+.navbar .nav-user .nav-greeting { color:var(--text-muted); font-size:.9rem; }
+@media (max-width:980px) {
+  .navbar .nav-links { justify-content:flex-start; }
+}
