@@ -292,3 +292,10 @@ document.addEventListener('DOMContentLoaded', () => {
     updateNavUser();
     ensurePageAccess();
 });
+
+// Re-render the account controls when returning to a page from the browser
+// back/forward cache or after another tab changes the signed-in account.
+window.addEventListener('pageshow', updateNavUser);
+window.addEventListener('storage', event => {
+    if (event.key === 'bms_user') updateNavUser();
+});
