@@ -155,9 +155,33 @@ function logout() {
     }
 }
 
+let watchPartyNotificationsRequested = false;
 function updateNavUser() {
     const navUser = document.getElementById('nav-user');
     const user = getLoggedInUser();
+    const navLinks = document.querySelector('.nav-links');
+    if (navLinks && user && !navLinks.querySelector('.watch-parties-nav-link')) {
+        const link = document.createElement('a');
+        link.href = getPagePath('pages/watch-parties.html');
+        link.className = 'watch-parties-nav-link';
+        link.innerHTML = 'Watch Parties <span class="watch-parties-nav-count" hidden></span>';
+        if (window.location.pathname.includes('watch-parties.html')) link.classList.add('active');
+        navLinks.appendChild(link);
+    }
+    const watchPartyLink = navLinks?.querySelector('.watch-parties-nav-link');
+    if (!user) {
+        watchPartyLink?.remove();
+        watchPartyNotificationsRequested = false;
+    } else if (watchPartyLink && !watchPartyNotificationsRequested && typeof WatchPartyAPI !== 'undefined') {
+        watchPartyNotificationsRequested = true;
+        WatchPartyAPI.pending(user.id).then(invites => {
+            const badge = watchPartyLink.querySelector('.watch-parties-nav-count');
+            if (!badge || !invites.length) return;
+            badge.textContent = invites.length > 9 ? '9+' : String(invites.length);
+            badge.hidden = false;
+            watchPartyLink.setAttribute('aria-label', 'Watch Parties, ' + invites.length + ' pending invites');
+        }).catch(() => {});
+    }
     const adminLink = document.querySelector('.nav-links a[href$="admin.html"]');
     if (adminLink) {
         adminLink.hidden = !(user && String(user.role || '').toUpperCase() === 'ADMIN');

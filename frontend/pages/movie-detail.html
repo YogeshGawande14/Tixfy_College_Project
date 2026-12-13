@@ -44,10 +44,12 @@
             <div class="screen-label" style="text-align:center;">SCREEN</div>
             <div style="display:flex; justify-content:center;"><div class="screen-indicator"></div></div>
             <div class="seat-map" id="seat-map"></div>
+            <p id="group-seat-hint" class="payment-message" role="status" hidden></p>
             <div class="seat-legend">
                 <div class="seat-legend-item"><div class="seat-legend-box" style="background:var(--bg-light);border:2px solid rgba(255,255,255,0.15);"></div> Available</div>
                 <div class="seat-legend-item"><div class="seat-legend-box" style="background:var(--primary);"></div> Selected</div>
                 <div class="seat-legend-item"><div class="seat-legend-box" style="background:rgba(255,255,255,0.05);"></div> Booked</div>
+                <div class="seat-legend-item" id="friend-seat-legend" hidden><div class="seat-legend-box" style="background:rgba(38,205,222,0.22);border:2px solid #35d5df;"></div> Friend preference</div>
             </div>
             <div class="booking-summary" id="booking-summary" style="margin-top:1.5rem; display:none;">
                 <h3>Booking Summary</h3>
@@ -83,6 +85,8 @@
     <script>
         const params = new URLSearchParams(window.location.search);
         const movieId = params.get('id');
+        const watchPartyCode = params.get('groupCode');
+        const requestedShowId = params.get('showId');
         let currentShow = null;
         let currentMovie = null;
         let crowdRefreshTimer = null;
@@ -95,6 +99,8 @@
         let pendingPaymentOrder = null;
         let pendingPaymentSelection = '';
         let demoPaymentSession = null;
+        let friendSeatOwners = new Map();
+        let openedRequestedShow = false;
 
         async function loadMovie() {
             if (!movieId) { showToast('No movie ID', 'error'); return; }
@@ -153,6 +159,13 @@
                     document.getElementById('show-date-filter').value = '';
                     renderFilteredShows();
                 });
+                if (requestedShowId && !openedRequestedShow) {
+                    const requestedShow = movieShows.find(show => Number(show.id) === Number(requestedShowId));
+                    if (requestedShow) {
+                        openedRequestedShow = true;
+                        selectShow(requestedShow);
+                    }
+                }
                 renderFilteredShows();
             } catch (e) {
                 showEmpty('shows-list', 'Could not load showtimes. Please retry.');
@@ -281,6 +294,25 @@
                 ]);
                 availableSeats = available;
                 const availableIds = available.map(s => s.id);
+                if (watchPartyCode) {
+                    try {
+                        const partyState = await WatchPartyAPI.getState(watchPartyCode, getLoggedInUser().id);
+                        if (Number(partyState.group.showId) === Number(show.id)) {
+                            partyState.members.filter(member => Number(member.userId) !== Number(getLoggedInUser().id)).forEach(member => (member.selectedSeats || []).forEach(code => {
+                                const normalized = String(code).toUpperCase();
+                                const owners = friendSeatOwners.get(normalized) || [];
+                                owners.push(member.displayName);
+                                friendSeatOwners.set(normalized, owners);
+                            }));
+                            document.getElementById('group-seat-hint').textContent = 'Cyan seats show friends’ preferences. They are not reserved; each person books their own seats.';
+                            document.getElementById('group-seat-hint').hidden = false;
+                            document.getElementById('friend-seat-legend').hidden = false;
+                        }
+                    } catch (groupError) {
+                        document.getElementById('group-seat-hint').textContent = 'Could not load friend seat preferences: ' + groupError.message;
+                        document.getElementById('group-seat-hint').hidden = false;
+                    }
+                }
 
                 // Group seats by row
                 const rows = {};
@@ -304,10 +336,12 @@
                         let typeClass = '';
                         if (seat.seatType === 'VIP') typeClass = ' vip';
                         else if (seat.seatType === 'PREMIUM') typeClass = ' premium';
-
-                        seatDiv.className = `seat ${isAvailable ? 'available' : 'booked'}${typeClass}`;
+                        const seatCode = String(seat.seatNumber || (row + (seat.col || ''))).toUpperCase();
+                        const seatOwners = friendSeatOwners.get(seatCode) || [];
+                        seatDiv.className = 'seat ' + (isAvailable ? 'available' : 'booked') + typeClass + (seatOwners.length ? ' friend-seat' : '');
                         seatDiv.textContent = seat.col || seat.seatNumber;
                         seatDiv.dataset.id = seat.id;
+                        if (seatOwners.length) seatDiv.title = 'Friend preference: ' + seatOwners.join(', ') + ' (not reserved)';
 
                         if (isAvailable) {
                             seatDiv.onclick = () => toggleSeat(seatDiv, seat);
