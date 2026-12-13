@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Movie - Tixify</title>
-    <link rel="stylesheet" href="../css/style.css?v=city-showcase-20261021">
+    <link rel="stylesheet" href="../css/style.css?v=live-crowd-recommendations">
 </head>
 <body class="page-detail">
 
@@ -25,6 +25,11 @@
             <div class="loading-center"><div class="spinner"></div></div>
         </div>
 
+        <section class="more-like-this" id="more-like-this" aria-labelledby="more-like-this-title" hidden>
+            <div class="home-section-heading"><div><p class="eyebrow">KEEP EXPLORING</p><h2 class="section-title" id="more-like-this-title">More Like This</h2></div></div>
+            <div class="grid grid-4" id="more-like-this-grid"></div>
+        </section>
+
         <!-- Shows -->
         <div class="show-browser-heading"><div><p class="eyebrow">PLAN YOUR VISIT</p><h2 class="section-title">Showtimes near you</h2></div><div class="show-browser-filters"><label for="show-city-filter">City</label><div id="show-city-filter"></div><label for="show-date-filter">Date</label><input type="date" id="show-date-filter"><button type="button" class="btn btn-sm btn-outline" id="clear-show-date">All dates</button></div></div>
         <div id="shows-list" style="display:flex; flex-direction:column; gap:1rem;"></div>
@@ -35,39 +40,73 @@
         <div class="modal" style="max-width:650px;">
             <button class="modal-close" onclick="closeModal('seat-modal')">&times;</button>
             <h2 id="seat-modal-title">Select Seats</h2>
+            <p id="seat-crowd-status" class="crowd-badge crowd-loading" aria-live="polite">Checking live crowd…</p>
             <div class="screen-label" style="text-align:center;">SCREEN</div>
             <div style="display:flex; justify-content:center;"><div class="screen-indicator"></div></div>
             <div class="seat-map" id="seat-map"></div>
+            <p id="group-seat-hint" class="payment-message" role="status" hidden></p>
             <div class="seat-legend">
                 <div class="seat-legend-item"><div class="seat-legend-box" style="background:var(--bg-light);border:2px solid rgba(255,255,255,0.15);"></div> Available</div>
                 <div class="seat-legend-item"><div class="seat-legend-box" style="background:var(--primary);"></div> Selected</div>
                 <div class="seat-legend-item"><div class="seat-legend-box" style="background:rgba(255,255,255,0.05);"></div> Booked</div>
+                <div class="seat-legend-item" id="friend-seat-legend" hidden><div class="seat-legend-box" style="background:rgba(38,205,222,0.22);border:2px solid #35d5df;"></div> Friend preference</div>
             </div>
             <div class="booking-summary" id="booking-summary" style="margin-top:1.5rem; display:none;">
                 <h3>Booking Summary</h3>
                 <div id="summary-content"></div>
             </div>
-            <button class="btn btn-primary btn-block" style="margin-top:1rem;" id="confirm-btn" onclick="confirmBooking()" disabled>Confirm Booking</button>
+            <p id="payment-message" class="payment-message" role="status" aria-live="polite"></p>
+            <button class="btn btn-primary btn-block" style="margin-top:1rem;" id="confirm-btn" onclick="confirmBooking()" disabled>Proceed to Pay with Razorpay</button>
+            <button class="btn btn-outline btn-block" style="margin-top:.65rem;" id="demo-pay-btn" onclick="startDemoPayment()" disabled>Try Demo Payment · QR</button>
         </div>
     </div>
 
-    <script src="../js/api.js"></script>
-    <script src="../js/utils.js"></script>
+    <div class="modal-overlay" id="demo-payment-modal" aria-labelledby="demo-payment-title">
+        <div class="modal demo-payment-modal" style="max-width:440px;">
+            <button class="modal-close" type="button" aria-label="Close demo checkout" onclick="finishDemoPayment('CANCELLED')">&times;</button>
+            <p class="eyebrow">TIXIFY CHECKOUT <span class="demo-payment-tag">DEMO ONLY</span></p>
+            <h2 id="demo-payment-title">Scan to simulate UPI</h2>
+            <p class="demo-payment-note">This QR is for display only. Scanning it will not make a real payment.</p>
+            <div class="demo-payment-amount" id="demo-payment-amount">₹0.00</div>
+            <div class="demo-payment-qr-frame"><div id="demo-payment-qr" aria-label="Demo payment QR code"></div></div>
+            <p class="demo-payment-ref">Demo reference: <strong id="demo-payment-reference"></strong></p>
+            <p class="payment-message" id="demo-payment-message" role="status" aria-live="polite"></p>
+            <div class="demo-payment-actions">
+                <button class="btn btn-primary" id="demo-payment-success" type="button" onclick="finishDemoPayment('SUCCESS')">Simulate success</button>
+                <button class="btn btn-outline" id="demo-payment-fail" type="button" onclick="finishDemoPayment('FAILED')">Simulate failure</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="../js/api.js?v=live-crowd-recommendations"></script>
+    <script src="../js/utils.js?v=auth-nav-20261213"></script>
+    <script src="../js/recommendations.js?v=movie-interests"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <script>
         const params = new URLSearchParams(window.location.search);
         const movieId = params.get('id');
+        const watchPartyCode = params.get('groupCode');
+        const requestedShowId = params.get('showId');
         let currentShow = null;
+        let currentMovie = null;
+        let crowdRefreshTimer = null;
         let movieShows = [];
         const showById = new Map();
         let selectedShowCityId = "";
         let selectedSeatIds = [];
         let availableSeats = [];
         let bookedSeatIds = [];
+        let pendingPaymentOrder = null;
+        let pendingPaymentSelection = '';
+        let demoPaymentSession = null;
+        let friendSeatOwners = new Map();
+        let openedRequestedShow = false;
 
         async function loadMovie() {
             if (!movieId) { showToast('No movie ID', 'error'); return; }
             try {
                 const movie = await MovieAPI.getById(movieId);
+                currentMovie = movie;
                 document.title = `${movie.title} - Tixify`;
                 document.getElementById('movie-detail').innerHTML = `
                     <div class="movie-poster-frame">
@@ -92,6 +131,8 @@
                     frame.classList.add('is-missing');
                     frame.textContent = '🎬';
                 }, { once: true });
+                TixifyRecommendations.trackViewed(movie);
+                loadMoreLikeThis(movie);
                 loadShows();
             } catch (e) {
                 document.getElementById('movie-detail').innerHTML = '<div class="empty-state"><p>Movie not found</p></div>';
@@ -118,6 +159,13 @@
                     document.getElementById('show-date-filter').value = '';
                     renderFilteredShows();
                 });
+                if (requestedShowId && !openedRequestedShow) {
+                    const requestedShow = movieShows.find(show => Number(show.id) === Number(requestedShowId));
+                    if (requestedShow) {
+                        openedRequestedShow = true;
+                        selectShow(requestedShow);
+                    }
+                }
                 renderFilteredShows();
             } catch (e) {
                 showEmpty('shows-list', 'Could not load showtimes. Please retry.');
@@ -128,7 +176,63 @@
             return String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
         }
 
+        async function loadMoreLikeThis(movie) {
+            try {
+                const user = getLoggedInUser();
+                if (user?.id) TixifyRecommendations.syncBookings(await BookingAPI.getByUser(user.id));
+                const movies = await MovieAPI.getAll();
+                const picks = TixifyRecommendations.rank(movies, movie.id, 4);
+                const section = document.getElementById('more-like-this');
+                const grid = document.getElementById('more-like-this-grid');
+                section.hidden = picks.length === 0;
+                grid.innerHTML = picks.map(item => `
+                    <a href="movie-detail.html?id=${encodeURIComponent(item.id)}" class="card movie-card">
+                        <div class="movie-card-poster">${item.posterUrl ? `<img src="${escapeHtml(item.posterUrl)}" alt="${escapeHtml(item.title)} poster" loading="lazy">` : '<span class="poster-placeholder" aria-hidden="true">✦</span>'}</div>
+                        <div class="card-body movie-card-body"><h3>${escapeHtml(item.title)}</h3><div class="movie-card-badges">${item.genre ? `<span class="badge badge-genre">${escapeHtml(item.genre)}</span>` : ''}${item.language ? `<span class="badge badge-lang">${escapeHtml(item.language)}</span>` : ''}</div></div>
+                    </a>`).join('');
+                grid.querySelectorAll('img').forEach(image => image.addEventListener('error', () => {
+                    image.remove();
+                    image.parentElement.classList.add('is-missing');
+                }, { once: true }));
+            } catch {
+                document.getElementById('more-like-this').hidden = true;
+            }
+        }
+
+        function renderCrowdStatus(target, occupancy) {
+            if (!target?.isConnected) return;
+            if (!occupancy || occupancy.totalSeats <= 0) {
+                target.className = 'crowd-badge crowd-unavailable';
+                target.textContent = 'Crowd data unavailable';
+                return;
+            }
+            const percentage = Number(occupancy.occupancyPercentage || 0);
+            const percentLabel = `${Number.isInteger(percentage) ? percentage : percentage.toFixed(1)}%`;
+            const level = occupancy.crowdLevel;
+            const messages = {
+                LOW: `Low Crowd (${percentLabel} Full - Plenty of seats)`,
+                MODERATE: `Moderate Crowd (${percentLabel} Full)`,
+                HIGH: `High Crowd (${percentLabel} Full - Filling Fast)`,
+                FULL: 'Housefull'
+            };
+            target.className = `crowd-badge crowd-${String(level || 'unavailable').toLowerCase()}`;
+            target.textContent = messages[level] || 'Crowd data unavailable';
+        }
+
+        async function loadCrowdStatus(showId, target) {
+            if (!target) return;
+            target.className = 'crowd-badge crowd-loading';
+            target.textContent = 'Checking live crowd…';
+            try { renderCrowdStatus(target, await ShowAPI.getOccupancy(showId)); }
+            catch { renderCrowdStatus(target, null); }
+        }
+
+        function stopCrowdRefresh() {
+            if (crowdRefreshTimer) clearInterval(crowdRefreshTimer);
+            crowdRefreshTimer = null;
+        }
         function renderFilteredShows() {
+                stopCrowdRefresh();
                 const cityId = selectedShowCityId;
                 const date = document.getElementById('show-date-filter').value;
                 const localNow = new Date();
@@ -151,6 +255,7 @@
                             <h4>🎥 ${escapeHtml(s.screen?.theater?.name || 'Theater')} - ${escapeHtml(s.screen?.name || 'Screen')}</h4>
                             <p>📅 ${escapeHtml(s.showDate)} &nbsp; 🕐 ${escapeHtml(s.startTime)}${s.endTime ? ' - ' + escapeHtml(s.endTime) : ''}</p>
                             <p style="font-size:0.8rem; color:var(--text-muted);">${escapeHtml(s.screen?.theater?.city?.name || '')} · ${escapeHtml(s.screen?.theater?.address || '')}</p>
+                            <span class="crowd-badge crowd-loading" data-show-occupancy="${escapeHtml(s.id)}" aria-live="polite">Checking live crowd…</span>
                         </div>
                         <div class="show-meta">
                             <div class="price">₹${escapeHtml(s.ticketPrice || 0)}</div>
@@ -159,6 +264,8 @@
                     </div>
                 `;
                 }).join('');
+                shows.forEach(show => loadCrowdStatus(show.id, document.querySelector(`[data-show-occupancy="${show.id}"]`)));
+                crowdRefreshTimer = setInterval(() => shows.forEach(show => loadCrowdStatus(show.id, document.querySelector(`[data-show-occupancy="${show.id}"]`))), 30000);
                 document.querySelectorAll('[data-show-id]').forEach(button => button.addEventListener('click', () => selectShow(showById.get(Number(button.dataset.showId)))));
         }
 
@@ -173,6 +280,10 @@
             selectedSeatIds = [];
             document.getElementById('seat-modal-title').textContent = `${show.screen?.name || 'Screen'} — ${show.showDate} ${show.startTime}`;
             openModal('seat-modal');
+            stopCrowdRefresh();
+            const seatCrowd = document.getElementById('seat-crowd-status');
+            loadCrowdStatus(show.id, seatCrowd);
+            crowdRefreshTimer = setInterval(() => loadCrowdStatus(show.id, seatCrowd), 30000);
             showLoading('seat-map');
 
             try {
@@ -183,6 +294,25 @@
                 ]);
                 availableSeats = available;
                 const availableIds = available.map(s => s.id);
+                if (watchPartyCode) {
+                    try {
+                        const partyState = await WatchPartyAPI.getState(watchPartyCode, getLoggedInUser().id);
+                        if (Number(partyState.group.showId) === Number(show.id)) {
+                            partyState.members.filter(member => Number(member.userId) !== Number(getLoggedInUser().id)).forEach(member => (member.selectedSeats || []).forEach(code => {
+                                const normalized = String(code).toUpperCase();
+                                const owners = friendSeatOwners.get(normalized) || [];
+                                owners.push(member.displayName);
+                                friendSeatOwners.set(normalized, owners);
+                            }));
+                            document.getElementById('group-seat-hint').textContent = 'Cyan seats show friends’ preferences. They are not reserved; each person books their own seats.';
+                            document.getElementById('group-seat-hint').hidden = false;
+                            document.getElementById('friend-seat-legend').hidden = false;
+                        }
+                    } catch (groupError) {
+                        document.getElementById('group-seat-hint').textContent = 'Could not load friend seat preferences: ' + groupError.message;
+                        document.getElementById('group-seat-hint').hidden = false;
+                    }
+                }
 
                 // Group seats by row
                 const rows = {};
@@ -206,10 +336,12 @@
                         let typeClass = '';
                         if (seat.seatType === 'VIP') typeClass = ' vip';
                         else if (seat.seatType === 'PREMIUM') typeClass = ' premium';
-
-                        seatDiv.className = `seat ${isAvailable ? 'available' : 'booked'}${typeClass}`;
+                        const seatCode = String(seat.seatNumber || (row + (seat.col || ''))).toUpperCase();
+                        const seatOwners = friendSeatOwners.get(seatCode) || [];
+                        seatDiv.className = 'seat ' + (isAvailable ? 'available' : 'booked') + typeClass + (seatOwners.length ? ' friend-seat' : '');
                         seatDiv.textContent = seat.col || seat.seatNumber;
                         seatDiv.dataset.id = seat.id;
+                        if (seatOwners.length) seatDiv.title = 'Friend preference: ' + seatOwners.join(', ') + ' (not reserved)';
 
                         if (isAvailable) {
                             seatDiv.onclick = () => toggleSeat(seatDiv, seat);
@@ -243,15 +375,18 @@
             const summaryDiv = document.getElementById('booking-summary');
             const contentDiv = document.getElementById('summary-content');
             const confirmBtn = document.getElementById('confirm-btn');
+            const demoPayBtn = document.getElementById('demo-pay-btn');
 
             if (selectedSeatIds.length === 0) {
                 summaryDiv.style.display = 'none';
                 confirmBtn.disabled = true;
+                demoPayBtn.disabled = true;
                 return;
             }
 
             summaryDiv.style.display = 'block';
             confirmBtn.disabled = false;
+            demoPayBtn.disabled = false;
             const price = currentShow.ticketPrice || 0;
             const total = selectedSeatIds.length * price;
             contentDiv.innerHTML = `
@@ -268,21 +403,183 @@
 
             const confirmButton = document.getElementById('confirm-btn');
             confirmButton.disabled = true;
-            confirmButton.textContent = 'Confirming booking…';
+            confirmButton.textContent = 'Preparing secure checkout…';
+            const paymentMessage = document.getElementById('payment-message');
+            paymentMessage.textContent = '';
+            const selectionKey = `${currentShow.id}:${[...selectedSeatIds].sort((a, b) => a - b).join(',')}:${user.id}`;
             try {
-                const booking = await BookingAPI.create({
-                    userId: user.id,
-                    showId: currentShow.id,
-                    seatIds: selectedSeatIds
+                if (!pendingPaymentOrder || pendingPaymentSelection !== selectionKey) {
+                    pendingPaymentOrder = await PaymentAPI.createOrder({
+                        userId: user.id,
+                        showId: currentShow.id,
+                        selectedSeats: selectedSeatIds
+                    });
+                    pendingPaymentSelection = selectionKey;
+                }
+                if (!pendingPaymentOrder?.orderId || !pendingPaymentOrder?.bookingId)
+                    throw new Error('Could not start checkout. Please try again.');
+                await loadRazorpayCheckout();
+                const options = {
+                    key: pendingPaymentOrder.keyId,
+                    order_id: pendingPaymentOrder.orderId,
+                    amount: pendingPaymentOrder.amount,
+                    currency: pendingPaymentOrder.currency,
+                    name: 'Tixify',
+                    description: `Movie tickets · ${selectedSeatIds.length} seat${selectedSeatIds.length === 1 ? '' : 's'}`,
+                    prefill: { name: user.name || '', email: user.email || '', contact: user.phone || '' },
+                    notes: { bookingId: String(pendingPaymentOrder.bookingId) },
+                    theme: { color: '#f43f5e' },
+                    handler: async function (response) {
+                        paymentMessage.textContent = 'Verifying your payment securely…';
+                        try {
+                            const verified = await PaymentAPI.verify({
+                                razorpay_order_id: response.razorpay_order_id,
+                                razorpay_payment_id: response.razorpay_payment_id,
+                                razorpay_signature: response.razorpay_signature,
+                                bookingId: pendingPaymentOrder.bookingId
+                            });
+                            if (!verified?.verified || verified.paymentStatus !== 'PAID')
+                                throw new Error('Payment could not be confirmed. Please retry verification.');
+                            TixifyRecommendations.trackBooking({ id: verified.bookingId, show: { movie: currentMovie } });
+                            window.location.href = `receipt.html?id=${encodeURIComponent(verified.bookingId)}`;
+                        } catch (error) {
+                            paymentMessage.textContent = error.message || 'Payment verification failed. Please retry.';
+                            confirmButton.disabled = false;
+                            confirmButton.textContent = 'Retry Payment';
+                        }
+                    },
+                    modal: {
+                        ondismiss: function () {
+                            paymentMessage.textContent = 'Checkout closed. Seats are held for up to 10 minutes; you can retry payment.';
+                            confirmButton.disabled = false;
+                            confirmButton.textContent = 'Retry Payment';
+                        }
+                    }
+                };
+                const checkout = new Razorpay(options);
+                checkout.on('payment.failed', async function (event) {
+                    const failure = event.error || {};
+                    const paymentId = failure.metadata?.payment_id;
+                    if (paymentId) {
+                        try {
+                            await PaymentAPI.recordFailure({
+                                bookingId: pendingPaymentOrder.bookingId,
+                                orderId: pendingPaymentOrder.orderId,
+                                paymentId
+                            });
+                        } catch (error) {
+                            console.warn('Could not refresh Razorpay failure status:', error.message);
+                        }
+                    }
+                    paymentMessage.textContent = failure.description || 'Payment was not completed. Please retry.';
+                    confirmButton.disabled = false;
+                    confirmButton.textContent = 'Retry Payment';
                 });
-                if (!booking?.id) throw new Error('Booking was created but no receipt reference was returned. Check My Bookings.');
-                window.location.href = `receipt.html?id=${encodeURIComponent(booking.id)}`;
+                checkout.open();
             } catch (e) {
                 confirmButton.disabled = false;
-                confirmButton.textContent = 'Confirm Booking';
+                confirmButton.textContent = 'Proceed to Pay';
                 showToast(e.message, 'error');
             }
         }
+
+        function loadRazorpayCheckout() {
+            if (window.Razorpay) return Promise.resolve();
+            if (window.razorpayScriptPromise) return window.razorpayScriptPromise;
+            window.razorpayScriptPromise = new Promise((resolve, reject) => {
+                const script = document.createElement('script');
+                script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+                script.onload = resolve;
+                script.onerror = () => reject(new Error('Could not load Razorpay Checkout. Check your internet connection and retry.'));
+                document.head.appendChild(script);
+            });
+            return window.razorpayScriptPromise;
+        }
+
+        async function startDemoPayment() {
+            const user = getLoggedInUser();
+            if (!user) { showToast('Please login', 'error'); return; }
+            if (!currentShow || selectedSeatIds.length === 0) {
+                showToast('Select at least one seat', 'error');
+                return;
+            }
+            const button = document.getElementById('demo-pay-btn');
+            const message = document.getElementById('payment-message');
+            button.disabled = true;
+            button.textContent = 'Preparing demo checkout…';
+            message.textContent = '';
+            try {
+                demoPaymentSession = await apiPost('/demo-payment/create', {
+                    userId: user.id,
+                    showId: currentShow.id,
+                    selectedSeats: selectedSeatIds
+                });
+                document.getElementById('demo-payment-amount').textContent =
+                    `₹${(demoPaymentSession.amount / 100).toFixed(2)}`;
+                document.getElementById('demo-payment-reference').textContent = demoPaymentSession.paymentReference;
+                document.getElementById('demo-payment-message').textContent = '';
+                const qrTarget = document.getElementById('demo-payment-qr');
+                qrTarget.replaceChildren();
+                if (window.QRCode) {
+                    const demoPayload = `tixify-demo://payment?ref=${encodeURIComponent(demoPaymentSession.paymentReference)}&booking=${demoPaymentSession.bookingId}&amount=${demoPaymentSession.amount}`;
+                    new QRCode(qrTarget, {
+                        text: demoPayload,
+                        width: 210,
+                        height: 210,
+                        colorDark: '#101116',
+                        colorLight: '#ffffff',
+                        correctLevel: QRCode.CorrectLevel.M
+                    });
+                } else {
+                    qrTarget.textContent = 'QR preview unavailable; use the demo buttons below.';
+                }
+                closeModal('seat-modal');
+                openModal('demo-payment-modal');
+            } catch (error) {
+                message.textContent = error.message || 'Could not start the demo payment.';
+            } finally {
+                button.disabled = selectedSeatIds.length === 0;
+                button.textContent = 'Try Demo Payment · QR';
+            }
+        }
+
+        async function finishDemoPayment(outcome) {
+            if (!demoPaymentSession) return;
+            const buttons = document.querySelectorAll('#demo-payment-success, #demo-payment-fail');
+            buttons.forEach(button => button.disabled = true);
+            const message = document.getElementById('demo-payment-message');
+            message.textContent = outcome === 'SUCCESS' ? 'Confirming simulated payment…' : 'Closing demo session…';
+            try {
+                const result = await apiPost('/demo-payment/complete', {
+                    bookingId: demoPaymentSession.bookingId,
+                    paymentReference: demoPaymentSession.paymentReference,
+                    outcome
+                });
+                if (result.paymentStatus === 'PAID') {
+                    TixifyRecommendations.trackBooking({
+                        id: result.bookingId,
+                        show: { movie: currentMovie }
+                    });
+                    window.location.href = `receipt.html?id=${encodeURIComponent(result.bookingId)}`;
+                    return;
+                }
+                closeModal('demo-payment-modal');
+                demoPaymentSession = null;
+                showToast(outcome === 'FAILED' ? 'Demo payment failed. No real payment was made.' : 'Demo checkout closed.',
+                    outcome === 'FAILED' ? 'error' : 'success');
+                if (outcome !== 'CANCELLED' && currentShow) selectShow(currentShow);
+            } catch (error) {
+                message.textContent = error.message || 'Could not finish the demo session.';
+                buttons.forEach(button => button.disabled = false);
+            }
+        }
+
+        document.getElementById('seat-modal').addEventListener('click', event => {
+            if (event.target.id === 'seat-modal' || event.target.closest('.modal-close')) {
+                stopCrowdRefresh();
+                renderFilteredShows();
+            }
+        });
 
         loadMovie();
     </script>

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Watch Parties - Tixify</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body class="watch-party-page">
+  <nav class="navbar">
+    <a href="../index.html" class="logo">Tixify</a>
+    <div class="nav-links">
+      <a href="../index.html">Home</a><a href="movies.html">Movies</a>
+      <a href="theaters.html">Theaters</a><a href="bookings.html">My Bookings</a>
+    </div>
+    <div class="nav-user" id="nav-user"></div>
+  </nav>
+
+  <main class="container watch-party-shell">
+    <header class="watch-party-hero">
+      <div><p class="eyebrow">MOVIE NIGHT, TOGETHER</p><h1>Watch Parties</h1><p>Create a group, invite Tixify friends, choose a showtime and plan together.</p></div>
+      <div class="watch-party-mark" aria-hidden="true">T</div>
+    </header>
+
+    <div id="watch-party-notice" class="watch-party-notice" role="status" hidden></div>
+    <section id="watch-party-login" class="watch-party-panel" hidden>
+      <h2>Sign in to use Watch Parties</h2><p>Log in first so your group and invitations are linked to your Tixify account.</p>
+      <a class="btn btn-primary" href="login.html">Log in</a>
+    </section>
+
+    <section id="watch-party-app" hidden>
+      <div class="watch-party-columns">
+        <section class="watch-party-panel">
+          <div class="watch-party-panel-heading"><div><p class="eyebrow">START A PLAN</p><h2>Create a Watch Party</h2></div></div>
+          <form id="create-party-form" class="watch-party-form">
+            <label>Group name<input id="party-name" maxlength="80" required placeholder="Weekend Movie Crew"></label>
+            <label>Movie<select id="party-movie" required><option value="">Choose a movie</option></select></label>
+            <label>Showtime<select id="party-show" required disabled><option value="">Choose a movie first</option></select></label>
+            <button class="btn btn-primary" type="submit">Create party</button>
+          </form>
+          <div class="watch-party-divider"><span>or join a friend</span></div>
+          <form id="join-party-form" class="watch-party-join-form">
+            <label class="sr-only" for="join-code">Watch Party code</label><input id="join-code" maxlength="7" placeholder="TXF-123" required>
+            <button class="btn btn-outline" type="submit">Join by code</button>
+          </form>
+        </section>
+
+        <section class="watch-party-panel">
+          <div class="watch-party-panel-heading"><div><p class="eyebrow">YOUR INVITATIONS</p><h2>Pending invites <span id="pending-count" class="watch-party-count">0</span></h2></div><button class="btn btn-sm btn-outline" id="refresh-invites" type="button">Refresh</button></div>
+          <div id="pending-invites" class="watch-party-invites"><p class="watch-party-muted">Loading invitations…</p></div>
+        </section>
+      </div>
+
+      <section id="group-workspace" class="watch-party-workspace" hidden>
+        <header class="watch-party-group-header">
+          <div><p class="eyebrow">YOUR WATCH PARTY</p><h2 id="group-title"></h2><p id="group-meta" class="watch-party-muted"></p><p id="group-split-estimate" class="watch-party-split-estimate"></p></div>
+          <div class="watch-party-code-wrap"><span>INVITE CODE</span><strong id="group-code"></strong><button id="copy-code" type="button" class="btn btn-sm btn-outline">Copy</button><a id="group-book-link" class="btn btn-sm btn-primary" href="#">Choose seats together</a></div>
+        </header>
+
+        <div class="watch-party-columns watch-party-main-columns">
+          <section class="watch-party-panel watch-party-members-panel">
+            <div class="watch-party-panel-heading"><div><p class="eyebrow">THE SQUAD</p><h3>Members <span id="member-count" class="watch-party-count">0</span></h3></div></div>
+            <div id="group-members" class="watch-party-members"></div>
+            <form id="rsvp-form" class="watch-party-rsvp-form">
+              <label>Your RSVP<select id="rsvp-status"><option value="GOING">Going</option><option value="MAYBE">Maybe</option><option value="DECLINED">Can't go</option></select></label>
+              <label>Seat preference <span class="watch-party-muted">(optional, not reserved)</span><input id="seat-preference" maxlength="80" placeholder="A1, A2"></label>
+              <button class="btn btn-outline" type="submit">Save my plan</button>
+            </form>
+            <div class="watch-party-invite-box"><h3>Invite Tixify friends</h3><input id="friend-search" type="search" minlength="2" placeholder="Search name or email"><div id="friend-results" class="watch-party-friend-results"></div><button id="send-invites" class="btn btn-primary" type="button" disabled>Send selected invites</button></div>
+          </section>
+
+          <section class="watch-party-panel watch-party-chat-panel">
+            <div class="watch-party-panel-heading"><div><p class="eyebrow">GROUP DISCUSSION</p><h3>Party chat</h3></div><span class="watch-party-live"><i></i> Refreshes automatically</span></div>
+            <div id="group-chat" class="watch-party-chat" aria-live="polite"></div>
+            <form id="chat-form" class="watch-party-chat-form"><label class="sr-only" for="chat-message">Message</label><input id="chat-message" maxlength="1000" placeholder="Write a message…" autocomplete="off" required><button class="btn btn-primary" type="submit">Send</button></form>
+          </section>
+        </div>
+
+        <section class="watch-party-panel watch-party-polls-panel">
+          <div class="watch-party-panel-heading"><div><p class="eyebrow">DECIDE TOGETHER</p><h3>Showtime polls</h3></div></div>
+          <form id="create-poll-form" class="watch-party-poll-form"><input id="poll-question" maxlength="200" placeholder="Ask the group…" required><input id="poll-options" placeholder="Options separated by commas (e.g. 6:30 PM, 9:15 PM)" required><button class="btn btn-outline" type="submit">Create poll</button></form>
+          <div id="group-polls" class="watch-party-polls"></div>
+        </section>
+      </section>
+    </section>
+  </main>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/utils.js?v=auth-nav-20261213"></script>
+  <script src="../js/watch-parties.js"></script>
+</body>
+</html>

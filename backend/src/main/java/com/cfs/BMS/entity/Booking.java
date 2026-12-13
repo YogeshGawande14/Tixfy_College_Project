@@ -1,6 +1,7 @@
 package com.cfs.BMS.entity;
 
 import com.cfs.BMS.enums.BookingStatus;
+import com.cfs.BMS.enums.PaymentStatus;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -40,6 +41,19 @@ public class Booking {
 
     @Enumerated(EnumType.STRING)
     private BookingStatus status;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private PaymentStatus paymentStatus;
+
+    @Column(unique = true)
+    private String razorpayOrderId;
+
+    @Column(unique = true)
+    private String razorpayPaymentId;
+
+    @Column(length = 128)
+    private String razorpaySignature;
 
     private LocalDateTime bookedAt;
 
