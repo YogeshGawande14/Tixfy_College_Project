@@ -1,11 +1,12 @@
 package com.cfs.BMS.service;
 
-
+import com.cfs.BMS.dto.ShowOccupancyResponse;
 import com.cfs.BMS.dto.ShowRequest;
 import com.cfs.BMS.entity.Movie;
 import com.cfs.BMS.entity.Screen;
 import com.cfs.BMS.entity.Show;
-import com.cfs.BMS.entity.Theater;
+import com.cfs.BMS.repository.BookingRepository;
+import com.cfs.BMS.repository.SeatRepository;
 import com.cfs.BMS.repository.ShowRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -20,12 +21,12 @@ import java.util.List;
 public class ShowService {
 
     private final ShowRepository showRepository;
+    private final BookingRepository bookingRepository;
+    private final SeatRepository seatRepository;
     private final MovieService movieService;
     private final ScreenService screenService;
 
-    //addshow
-    public Show addShow(ShowRequest request)
-    {
+    public Show addShow(ShowRequest request) {
         if (request.getMovieId() == null || request.getScreenId() == null
                 || request.getShowDate() == null || request.getStartTime() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Movie, screen, date, and start time are required");
@@ -39,9 +40,9 @@ public class ShowService {
         if (request.getTicketPrice() == null || request.getTicketPrice() <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ticket price must be greater than zero");
         }
-        Movie movie =movieService.getMovieById(request.getMovieId());
-        Screen screen=screenService.getScreenById(request.getScreenId());
-        Show show=Show.builder()
+        Movie movie = movieService.getMovieById(request.getMovieId());
+        Screen screen = screenService.getScreenById(request.getScreenId());
+        Show show = Show.builder()
                 .movie(movie)
                 .screen(screen)
                 .showDate(request.getShowDate())
@@ -49,35 +50,38 @@ public class ShowService {
                 .endTime(request.getEndTime())
                 .ticketPrice(request.getTicketPrice())
                 .build();
-
         return showRepository.save(show);
     }
 
-    public List<Show> getAllShow()
-    {
+    public List<Show> getAllShow() {
         return showRepository.findAll();
     }
-    public Show getShowById(Long id)
-    {
-        return showRepository.findById(id)
-                .orElseThrow(()->new RuntimeException("Show not found with id: "+id));
 
+    public Show getShowById(Long id) {
+        return showRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Show not found with id: " + id));
     }
 
-    public List<Show> getShowByMovie(Long movieId)
-    {
+    public ShowOccupancyResponse getOccupancy(Long showId) {
+        Show show = getShowById(showId);
+        long totalSeats = seatRepository.countByScreenId(show.getScreen().getId());
+        long bookedSeats = Math.min(bookingRepository.countBookedSeatIdsByShowId(showId), totalSeats);
+        double percentage = totalSeats == 0 ? 0 : Math.round(bookedSeats * 1000.0 / totalSeats) / 10.0;
+        String crowdLevel = percentage <= 40 ? "LOW"
+                : percentage <= 75 ? "MODERATE"
+                : percentage < 100 ? "HIGH" : "FULL";
+        return new ShowOccupancyResponse(showId, bookedSeats, totalSeats, percentage, crowdLevel);
+    }
+
+    public List<Show> getShowByMovie(Long movieId) {
         return showRepository.findByMovieId(movieId);
     }
 
-    public List<Show> getShowByMovieAndDate(Long movieId, LocalDate date)
-    {
-        return showRepository.findByMovieIdAndShowDate(movieId,date);
+    public List<Show> getShowByMovieAndDate(Long movieId, LocalDate date) {
+        return showRepository.findByMovieIdAndShowDate(movieId, date);
     }
 
     public List<Show> getUpcomingShowsByCity(Long cityId) {
         return showRepository.findByScreen_Theater_City_IdAndShowDateGreaterThanEqualOrderByShowDateAscStartTimeAsc(cityId, LocalDate.now());
     }
-
-    //getShowByScreen
-
 }

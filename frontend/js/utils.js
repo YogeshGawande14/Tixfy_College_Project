@@ -139,44 +139,106 @@ function setLoggedInUser(user) {
 }
 
 function getLoggedInUser() {
-    const u = localStorage.getItem('bms_user');
-    return u ? JSON.parse(u) : null;
+    try {
+        const raw = localStorage.getItem('bms_user');
+        return raw ? JSON.parse(raw) : null;
+    } catch {
+        localStorage.removeItem('bms_user');
+        return null;
+    }
 }
 
 function logout() {
     localStorage.removeItem('bms_user');
     updateNavUser();
     showToast('Logged out successfully', 'success');
-    // Redirect to home if on a protected page
-    if (window.location.pathname.includes('/pages/admin.html')) {
-        window.location.href = 'admin-login.html';
-    } else if (window.location.pathname.includes('bookings')) {
-        window.location.href = '../index.html';
+    const page = window.location.pathname.split('/').pop();
+    if (!['index.html', 'login.html', 'register.html', 'admin-login.html', 'admin-register.html'].includes(page)) {
+        window.location.replace(window.location.pathname.includes('/pages/') ? '../index.html' : 'index.html');
     }
 }
 
+let watchPartyNotificationsRequested = false;
 function updateNavUser() {
     const navUser = document.getElementById('nav-user');
+    const navLinks = document.querySelector('.nav-links');
     const user = getLoggedInUser();
-    const adminLink = document.querySelector('.nav-links a[href$="admin.html"]');
-    if (adminLink) {
-        adminLink.hidden = !(user && String(user.role || '').toUpperCase() === 'ADMIN');
+
+    if (navLinks) {
+        navLinks.querySelectorAll('a').forEach(link => {
+            const href = link.getAttribute('href') || '';
+            const label = link.textContent.trim();
+            const isHome = label === 'Home' || /(^|\/)index\.html(?:$|[?#])/.test(href);
+            const isAdmin = /(^|\/)admin\.html(?:$|[?#])/.test(href);
+            link.hidden = user ? (isAdmin && String(user.role || '').toUpperCase() !== 'ADMIN') : !isHome;
+        });
     }
+
+    if (navLinks && user && !navLinks.querySelector('.watch-parties-nav-link')) {
+        const link = document.createElement('a');
+        link.href = getPagePath('pages/watch-parties.html');
+        link.className = 'watch-parties-nav-link';
+        link.innerHTML = 'Watch Parties <span class="watch-parties-nav-count" hidden></span>';
+        if (window.location.pathname.includes('watch-parties.html')) link.classList.add('active');
+        navLinks.appendChild(link);
+    }
+    const watchPartyLink = navLinks?.querySelector('.watch-parties-nav-link');
+    if (!user) {
+        watchPartyLink?.remove();
+        watchPartyNotificationsRequested = false;
+    } else if (watchPartyLink && !watchPartyNotificationsRequested && typeof WatchPartyAPI !== 'undefined') {
+        watchPartyNotificationsRequested = true;
+        WatchPartyAPI.pending(user.id).then(invites => {
+            const badge = watchPartyLink.querySelector('.watch-parties-nav-count');
+            if (!badge || !invites.length) return;
+            badge.textContent = invites.length > 9 ? '9+' : String(invites.length);
+            badge.hidden = false;
+            watchPartyLink.setAttribute('aria-label', 'Watch Parties, ' + invites.length + ' pending invites');
+        }).catch(() => {});
+    }
+
     if (!navUser) return;
+    navUser.replaceChildren();
     if (user) {
-        navUser.innerHTML = `
-            <span style="color: var(--text-muted); font-size: 0.9rem;">Hi, <strong style="color: var(--white)">${user.name}</strong></span>
-            <button class="btn btn-sm btn-outline" onclick="logout()">Logout</button>
-        `;
+        const greeting = document.createElement('span');
+        greeting.className = 'nav-greeting';
+        greeting.textContent = 'Hi, ' + (user.name || 'there');
+        const logoutButton = document.createElement('button');
+        logoutButton.type = 'button';
+        logoutButton.className = 'btn btn-sm btn-outline';
+        logoutButton.textContent = 'Logout';
+        logoutButton.addEventListener('click', logout);
+        navUser.append(greeting, logoutButton);
     } else {
-        navUser.innerHTML = `
-            <a href="${getPagePath('pages/login.html')}" class="btn btn-sm btn-outline">Login</a>
-            <a href="${getPagePath('pages/register.html')}" class="btn btn-sm btn-primary">Sign Up</a>
-        `;
+        const loginLink = document.createElement('a');
+        loginLink.href = getPagePath('pages/login.html');
+        loginLink.className = 'btn btn-sm btn-outline';
+        loginLink.textContent = 'Login';
+        const signupLink = document.createElement('a');
+        signupLink.href = getPagePath('pages/register.html');
+        signupLink.className = 'btn btn-sm btn-primary';
+        signupLink.textContent = 'Sign Up';
+        navUser.append(loginLink, signupLink);
     }
 }
 
-// Helper to resolve paths whether we're in root or pages/
+function ensurePageAccess() {
+    const page = window.location.pathname.split('/').pop() || 'index.html';
+    const publicPages = ['index.html', 'login.html', 'register.html', 'admin-login.html', 'admin-register.html'];
+    if (publicPages.includes(page)) return true;
+
+    const user = getLoggedInUser();
+    if (!user) {
+        const returnTo = '../pages/' + page + window.location.search;
+        window.location.replace(getPagePath('pages/login.html') + '?returnTo=' + encodeURIComponent(returnTo));
+        return false;
+    }
+    if (page === 'admin.html' && String(user.role || '').toUpperCase() !== 'ADMIN') {
+        window.location.replace(getPagePath('pages/admin-login.html'));
+        return false;
+    }
+    return true;
+}// Helper to resolve paths whether we're in root or pages/
 function getPagePath(path) {
     if (window.location.pathname.includes('/pages/')) {
         return path.replace('pages/', '').replace('../', '');
@@ -228,4 +290,12 @@ document.addEventListener('click', (e) => {
 // ===== ON LOAD =====
 document.addEventListener('DOMContentLoaded', () => {
     updateNavUser();
+    ensurePageAccess();
+});
+
+// Re-render the account controls when returning to a page from the browser
+// back/forward cache or after another tab changes the signed-in account.
+window.addEventListener('pageshow', updateNavUser);
+window.addEventListener('storage', event => {
+    if (event.key === 'bms_user') updateNavUser();
 });

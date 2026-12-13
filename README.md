@@ -1,36 +1,56 @@
 # Tixify
 
-A college ticket/booking management project built with a **Spring Boot** backend and MySQL database.
+Tixify is a college project for finding movies and booking cinema tickets online. Customers can browse films, choose a city and show, select seats, and keep their booking details together. The project also includes group watch planning and movie discussions.
 
-## Repository Structure
+## Main features
 
-```text
-Tixify/
-├── backend/     # Spring Boot (Java 21, Maven) backend service
-├── postman/     # Postman collections for API testing
-└── .gitignore   # Git ignore rules for build outputs and IDE files
-```
+- Customer registration, login, and password reset
+- Movie search by title, genre, and language
+- City, theatre, screen, and show listings
+- Seat selection and booking history
+- Booking receipt and email confirmation option
+- Razorpay test checkout and a separate demo payment flow
+- Watch groups with invitations, messages, polls, and votes
+- Admin pages for managing movie and cinema information
 
-## Backend Tech Stack
+## How a booking works
 
-- **Java 21**
-- **Spring Boot 4.0.3** (`spring-boot-starter-webmvc`, `spring-boot-starter-data-jpa`, `spring-boot-starter-mail`)
-- **MySQL** (`mysql-connector-j`)
-- **Apache PDFBox 3.0.8** (PDF generation)
-- **ZXing 3.5.4** (QR/barcode generation)
-- **Lombok 1.18.44**
+1. The customer signs in and chooses a movie.
+2. They choose a city, theatre, show, and available seats.
+3. They complete the selected payment flow.
+4. Tixify saves the booking and displays its ticket details.
 
-## Running the Backend
+## Technology
 
-1. Ensure MySQL is running and configured in `backend/src/main/resources/application.properties`.
-2. From the `backend/` directory, run:
+- Frontend: HTML, CSS, and JavaScript
+- Backend: Java 21 and Spring Boot 4
+- Database: MySQL
+- Build tool: Maven
 
-```bash
-./mvnw spring-boot:run
-```
+## Run on a local computer
 
-On Windows PowerShell/CMD:
+1. Start MySQL.
+2. Open this project in IntelliJ IDEA and let Maven load the backend dependencies.
+3. Run `com.cfs.BMS.BmsApplication`. The API uses port `8081`.
+4. Run `com.cfs.BMS.TixifyFrontendServer` with the project root as its working directory. The website uses port `5500`.
+5. Open [http://localhost:5500](http://localhost:5500).
 
-```cmd
-mvnw.cmd spring-boot:run
-```
+The default database settings are in `backend/src/main/resources/application.properties`. They use the MySQL database `BMS` and the local `root` account. Set `MYSQL_URL` and `MYSQL_USER` if your local MySQL setup uses different values. Keep passwords and email credentials out of Git; set them as environment variables in IntelliJ.
+
+Sample cities, cinemas, screens, seats, and shows are added for local demonstration. Set `DEMO_DATA_ENABLED=false` in the backend run configuration to turn off the demo data seeder.
+
+## API examples
+
+The API base URL is `http://localhost:8081/api`.
+
+- `GET /movies` — list movies
+- `GET /movies/search?title=...` — search movies
+- `GET /cities` — list cities
+- `GET /theaters/city/{cityId}` — list theatres in a city
+- `GET /shows/city/{cityId}` — list shows in a city
+- `GET /shows/{showId}/occupancy` — show seat occupancy
+- `POST /bookings` — create a booking
+- `POST /demo-payment/create` and `/demo-payment/complete` — use the demo payment flow
+- `POST /payment/create-order` and `/payment/verify` — use Razorpay test mode
+
+This is a student project for local development and demonstration. Use test payment credentials for the Razorpay test flow.

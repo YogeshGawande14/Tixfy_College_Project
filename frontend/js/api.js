@@ -62,6 +62,9 @@ const UserAPI = {
     isAdminSetupAvailable: () => apiGet('/users/admin/setup-available'),
     registerFirstAdmin: (data) => apiPost('/users/admin/register', data),
     login: (data) => apiPost('/users/login', data),
+    requestPasswordReset: (data) => apiPost('/users/forgot-password', data),
+    verifyPasswordResetCode: (data) => apiPost('/users/verify-reset-code', data),
+    resetPassword: (data) => apiPost('/users/reset-password', data),
     getAll: () => apiGet('/users'),
     getById: (id) => apiGet(`/users/${id}`)
 };
@@ -115,7 +118,8 @@ const ShowAPI = {
     getById: (id) => apiGet(`/shows/${id}`),
     getByMovie: (movieId) => apiGet(`/shows/movie/${movieId}`),
     getByMovieAndDate: (movieId, date) => apiGet(`/shows/movie/${movieId}/date?date=${date}`),
-    getUpcomingByCity: (cityId) => apiGet(`/shows/city/${encodeURIComponent(cityId)}`)
+    getUpcomingByCity: (cityId) => apiGet(`/shows/city/${encodeURIComponent(cityId)}`),
+    getOccupancy: (showId) => apiGet(`/shows/${encodeURIComponent(showId)}/occupancy`)
 };
 
 // ===== BOOKING APIs =====
@@ -127,4 +131,30 @@ const BookingAPI = {
     getByUser: (userId) => apiGet(`/bookings/user/${userId}`),
     cancel: (id) => apiPut(`/bookings/${id}/cancel`),
     getAvailableSeats: (showId) => apiGet(`/bookings/show/${showId}/available-seats`)
+};
+
+// ===== RAZORPAY PAYMENT APIs =====
+const PaymentAPI = {
+    createOrder: (data) => apiPost('/payment/create-order', data),
+    verify: (data) => apiPost('/payment/verify', data),
+    recordFailure: (data) => apiPost('/payment/failure', data)
+};
+
+// ===== WATCH PARTY APIs =====
+const WatchPartyAPI = {
+    create: (data) => apiPost('/groups/create', data),
+    getByCode: (code) => apiGet(`/groups/${encodeURIComponent(code)}`),
+    join: (code, data) => apiPost(`/groups/join/${encodeURIComponent(code)}`, data),
+    searchUsers: (query, excludeUserId) => apiGet(`/users/search?query=${encodeURIComponent(query)}&excludeUserId=${encodeURIComponent(excludeUserId)}`),
+    invite: (groupId, data) => apiPost(`/groups/${groupId}/invite`, data),
+    pendingInvites: (userId) => apiGet(`/invites/pending?userId=${encodeURIComponent(userId)}`),
+    respondInvite: (inviteId, data) => apiPost(`/invites/${inviteId}/respond`, data),
+    getState: (code, userId) => apiGet(`/groups/${encodeURIComponent(code)}/state?userId=${encodeURIComponent(userId)}`),
+    getMessages: (code, userId, afterId) => apiGet(`/groups/${encodeURIComponent(code)}/messages?userId=${encodeURIComponent(userId)}${afterId ? `&afterId=${encodeURIComponent(afterId)}` : ''}`),
+    sendMessage: (code, data) => apiPost(`/groups/${encodeURIComponent(code)}/messages`, data),
+    updateRsvp: (code, data) => apiPost(`/groups/${encodeURIComponent(code)}/rsvp`, data),
+    getPolls: (code, userId) => apiGet(`/groups/${encodeURIComponent(code)}/polls?userId=${encodeURIComponent(userId)}`),
+    createPoll: (code, data) => apiPost(`/groups/${encodeURIComponent(code)}/polls`, data),
+    votePoll: (code, pollId, data) => apiPost(`/groups/${encodeURIComponent(code)}/polls/${pollId}/vote`, data),
+    closePoll: (code, pollId, userId) => apiPost(`/groups/${encodeURIComponent(code)}/polls/${pollId}/close?userId=${encodeURIComponent(userId)}`, {})
 };

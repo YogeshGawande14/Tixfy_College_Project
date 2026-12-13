@@ -7,16 +7,19 @@ import com.cfs.BMS.dto.BookingEmailResponse;
 import com.cfs.BMS.dto.BookingRequest;
 import com.cfs.BMS.entity.*;
 import com.cfs.BMS.enums.BookingStatus;
+import com.cfs.BMS.enums.PaymentStatus;
 import com.cfs.BMS.repository.BookingRepository;
 import com.cfs.BMS.repository.SeatRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -28,41 +31,11 @@ public class BookingService {
     private final ShowService showService;
     private final ObjectProvider<BookingConfirmationEmailService> emailServiceProvider;
 
-    @Transactional
-    public BookingCreatedResponse createBooking(BookingRequest request)
-    {
-        User user=userService.getUserById(request.getUserId());
-        Show show=showService.getShowById(request.getShowId());
-
-        //check if any of the requested seat are already booked
-        List<Long> alreadyBookedSeats=bookingRepository.findBookedSeatIdsByShowId(show.getId());
-        for(Long seatId:request.getSeatIds())
-        {
-            if(alreadyBookedSeats.contains(seatId))
-            {
-                throw new RuntimeException("Seat with id "+seatId+" is already Booked");
-            }
-        }
-
-        List<Seat> seats=seatRepository.findAllById(request.getSeatIds());
-        if(seats.size()!=request.getSeatIds().size())
-        {
-            throw new RuntimeException("Some Seats Are Invalid");
-        }
-
-        double totalPrice=seats.size()*show.getTicketPrice();
-        Booking booking=Booking.builder()
-                .user(user)
-                .show(show)
-                .seats(seats)
-                .totalPrice(totalPrice)
-                .status(BookingStatus.CONFIRMED)
-                .build();
-
-        Booking savedBooking = bookingRepository.save(booking);
-        return new BookingCreatedResponse(savedBooking.getId());
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public BookingCreatedResponse createBooking(BookingRequest request) {
+        throw new ResponseStatusException(HttpStatus.GONE,
+                "Direct booking is disabled. Use the Razorpay payment checkout to confirm a booking.");
     }
-
     public Booking getBookingById(Long id)
     {
         return bookingRepository.findById(id)
@@ -125,6 +98,14 @@ public class BookingService {
     public Booking cancelbooking(Long bookingid)
     {
         Booking booking=getBookingById(bookingid);
+        if (booking.getPaymentStatus() == PaymentStatus.PAID) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This booking has been paid. Refund handling is not available in the current Tixify version.");
+        }
+        if (booking.getPaymentStatus() == PaymentStatus.PENDING) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "A payment is pending for this booking. The seat hold expires after 10 minutes.");
+        }
         booking.setStatus(BookingStatus.CANCELLED);
         return bookingRepository.save(booking);
     }
@@ -133,7 +114,8 @@ public class BookingService {
     {
         Show show=showService.getShowById(showId);
         List<Seat> allSeats=seatRepository.findByScreenId(show.getScreen().getId());
-        List<Long> bookingSeatIds=bookingRepository.findBookedSeatIdsByShowId(showId);
+        List<Long> bookingSeatIds=bookingRepository.findOccupiedSeatIdsByShowId(
+                showId, java.time.LocalDateTime.now().minusMinutes(10));
         return allSeats.stream()
                 .filter(seat -> !bookingSeatIds.contains(seat.getId()))
                 .toList();

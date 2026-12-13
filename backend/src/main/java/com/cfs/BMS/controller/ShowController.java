@@ -1,8 +1,8 @@
 package com.cfs.BMS.controller;
 
-
-import com.cfs.BMS.entity.Show;
+import com.cfs.BMS.dto.ShowOccupancyResponse;
 import com.cfs.BMS.dto.ShowRequest;
+import com.cfs.BMS.entity.Show;
 import com.cfs.BMS.service.ShowService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -26,20 +26,22 @@ public class ShowController {
     }
 
     @GetMapping
-    public ResponseEntity<List<Show>> getAllShows()
-    {
+    public ResponseEntity<List<Show>> getAllShows() {
         return ResponseEntity.ok(showService.getAllShow());
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Show> getShowById(@PathVariable Long id)
-    {
+    public ResponseEntity<Show> getShowById(@PathVariable Long id) {
         return ResponseEntity.ok(showService.getShowById(id));
     }
 
+    @GetMapping("/{id}/occupancy")
+    public ResponseEntity<ShowOccupancyResponse> getOccupancy(@PathVariable Long id) {
+        return ResponseEntity.ok(showService.getOccupancy(id));
+    }
+
     @GetMapping("/movie/{movieId}")
-    public ResponseEntity<List<Show>> getshowByMovie(@PathVariable Long movieId)
-    {
+    public ResponseEntity<List<Show>> getshowByMovie(@PathVariable Long movieId) {
         return ResponseEntity.ok(showService.getShowByMovie(movieId));
     }
 
@@ -47,10 +49,12 @@ public class ShowController {
     public ResponseEntity<List<Show>> getUpcomingShowsByCity(@PathVariable Long cityId) {
         return ResponseEntity.ok(showService.getUpcomingShowsByCity(cityId));
     }
+
     @GetMapping("/movie/{movieId}/date")
-    public ResponseEntity<List<Show>>
-    getShowByMovieAndDate(@PathVariable Long movieId, @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date)
-    {
-        return ResponseEntity.ok(showService.getShowByMovieAndDate(movieId,date));
+    public ResponseEntity<List<Show>> getShowByMovieAndDate(
+            @PathVariable Long movieId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date
+    ) {
+        return ResponseEntity.ok(showService.getShowByMovieAndDate(movieId, date));
     }
 }

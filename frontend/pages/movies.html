@@ -88,7 +88,7 @@
     </div>
 
     <script src="../js/api.js?v=movie-api-connectivity-20261020"></script>
-    <script src="../js/utils.js"></script>
+    <script src="../js/utils.js?v=auth-nav-20261213"></script>
     <script>
       let allMovies = [];
       let moviesLoaded = false;
@@ -108,6 +108,8 @@
           await populateCities();
           populateFilters();
           moviesLoaded = true;
+          const requestedSearch = new URLSearchParams(window.location.search).get("search");
+          if (requestedSearch) document.getElementById("search").value = requestedSearch;
           const requestedLanguage = new URLSearchParams(window.location.search).get("language");
           if (requestedLanguage) document.getElementById("lang-filter").value = requestedLanguage;
           filterMovies();

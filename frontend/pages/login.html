@@ -20,6 +20,7 @@
     <main class="auth-layout">
         <aside class="auth-story"><p class="eyebrow">WELCOME TO TIXIFY</p><h1>Every great night starts with a <span>good story.</span></h1><p>Sign in to find a show, choose your seats and keep every ticket close at hand.</p><div class="auth-perks"><span>Discover movies and theatres</span><span>Choose your own seats</span><span>Keep bookings together</span></div></aside><section class="card auth-card">
             <div class="card-body" style="padding: 2rem;">
+                <div id="login-panel">
                 <h2 style="text-align:center; margin-bottom: 1.5rem; color: var(--white);">Welcome Back 👋</h2>
                 <form id="login-form" onsubmit="handleLogin(event)">
                     <div class="form-group">
@@ -32,17 +33,182 @@
                     </div>
                     <button type="submit" class="btn btn-primary btn-block" style="margin-top: 0.5rem;">Login</button>
                 </form>
+                <p style="text-align:center; margin-top:.9rem; font-size:.9rem;">
+                    <a href="#forgot-password" id="forgot-password-link" style="color:var(--primary); font-weight:600;">Forgot password?</a>
+                </p>
                 <p style="text-align: center; margin-top: 1rem; color: var(--text-muted); font-size: 0.9rem;">
                     Don't have an account? <a href="register.html" style="color: var(--primary); font-weight:600;">Sign Up</a>
                 </p>
                 <p style="text-align: center; margin-top: .75rem; color: var(--text-muted); font-size: 0.9rem;">
                     Admin? <a href="admin-login.html" style="color: var(--primary); font-weight:600;">Sign in to the admin workspace</a>
                 </p>
+                </div>
+
+                <section id="forgot-password-panel" hidden aria-live="polite">
+                    <h2 style="margin-bottom:.5rem; color:var(--white);">Reset your password</h2>
+                    <p id="reset-help" style="margin-bottom:1.25rem; color:var(--text-muted); line-height:1.6;">Enter your account email. We’ll send a 5-digit code if it is registered.</p>
+
+                    <form id="reset-email-form" onsubmit="requestResetCode(event)">
+                        <div class="form-group">
+                            <label for="reset-email">Email</label>
+                            <input type="email" id="reset-email" autocomplete="email" placeholder="you@example.com" required>
+                        </div>
+                        <button type="submit" id="send-reset-code-button" class="btn btn-primary btn-block">Send verification code</button>
+                    </form>
+
+                    <form id="verify-reset-code-form" onsubmit="verifyResetCode(event)" hidden>
+                        <div class="form-group">
+                            <label for="reset-code">5-digit email code</label>
+                            <input type="text" id="reset-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{5}" maxlength="5" placeholder="Enter the code" required>
+                        </div>
+                        <button type="submit" id="verify-reset-code-button" class="btn btn-primary btn-block">Verify code</button>
+                        <button type="button" id="resend-reset-code-button" class="btn btn-outline btn-block" style="margin-top:.65rem;">Send another code</button>
+                    </form>
+
+                    <form id="new-password-form" onsubmit="saveNewPassword(event)" hidden>
+                        <div class="form-group">
+                            <label for="new-password">New password</label>
+                            <input type="password" id="new-password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="confirm-new-password">Confirm new password</label>
+                            <input type="password" id="confirm-new-password" autocomplete="new-password" minlength="8" placeholder="Enter it again" required>
+                        </div>
+                        <button type="submit" id="save-new-password-button" class="btn btn-primary btn-block">Change password</button>
+                    </form>
+
+                    <p style="text-align:center; margin-top:1rem; font-size:.9rem;">
+                        <a href="#login" id="back-to-login-link" style="color:var(--primary); font-weight:600;">Back to login</a>
+                    </p>
+                </section>
             </div></section></main>
 
     <script src="../js/api.js"></script>
-    <script src="../js/utils.js"></script>
+    <script src="../js/utils.js?v=auth-nav-20261213"></script>
     <script>
+        let resetEmail = '';
+        let verifiedResetCode = '';
+
+        const resetEmailForm = document.getElementById('reset-email-form');
+        const verifyResetCodeForm = document.getElementById('verify-reset-code-form');
+        const newPasswordForm = document.getElementById('new-password-form');
+        const resetHelp = document.getElementById('reset-help');
+
+        document.getElementById('forgot-password-link').addEventListener('click', (event) => {
+            event.preventDefault();
+            document.getElementById('login-panel').hidden = true;
+            document.getElementById('forgot-password-panel').hidden = false;
+            const loginEmail = document.getElementById('email').value.trim();
+            document.getElementById('reset-email').value = loginEmail;
+            document.getElementById('reset-code').value = '';
+            document.getElementById('new-password').value = '';
+            document.getElementById('confirm-new-password').value = '';
+            resetEmail = '';
+            verifiedResetCode = '';
+            resetEmailForm.hidden = false;
+            verifyResetCodeForm.hidden = true;
+            newPasswordForm.hidden = true;
+            resetHelp.textContent = 'Enter your account email. We’ll send a 5-digit code if it is registered.';
+        });
+
+        document.getElementById('back-to-login-link').addEventListener('click', (event) => {
+            event.preventDefault();
+            document.getElementById('forgot-password-panel').hidden = true;
+            document.getElementById('login-panel').hidden = false;
+            resetEmail = '';
+            verifiedResetCode = '';
+            document.getElementById('reset-code').value = '';
+            document.getElementById('new-password').value = '';
+            document.getElementById('confirm-new-password').value = '';
+        });
+
+        document.getElementById('resend-reset-code-button').addEventListener('click', () => requestResetCode(null, true));
+
+        async function requestResetCode(event, resend = false) {
+            event?.preventDefault();
+            const email = (resend ? resetEmail : document.getElementById('reset-email').value).trim();
+            const button = document.getElementById('send-reset-code-button');
+            const resendButton = document.getElementById('resend-reset-code-button');
+            const activeButton = resend ? resendButton : button;
+            activeButton.disabled = true;
+            activeButton.textContent = 'Sending…';
+            try {
+                const response = await UserAPI.requestPasswordReset({ email });
+                if (response.valid === false) throw new Error(response.message || 'Email delivery is not configured.');
+                resetEmail = email;
+                resetEmailForm.hidden = true;
+                verifyResetCodeForm.hidden = false;
+                newPasswordForm.hidden = true;
+                resetHelp.textContent = response.message || 'If this email is registered, a code has been sent. Check your inbox and spam folder.';
+                showToast('Check your email for the reset code.', 'success');
+                document.getElementById('reset-code').focus();
+            } catch (error) {
+                showToast(error.message || 'Could not request a reset code.', 'error');
+            } finally {
+                activeButton.disabled = false;
+                activeButton.textContent = resend ? 'Send another code' : 'Send verification code';
+            }
+        }
+
+        async function verifyResetCode(event) {
+            event.preventDefault();
+            const code = document.getElementById('reset-code').value.trim();
+            const button = document.getElementById('verify-reset-code-button');
+            button.disabled = true;
+            button.textContent = 'Verifying…';
+            try {
+                const result = await UserAPI.verifyPasswordResetCode({ email: resetEmail, code });
+                if (!result.valid) throw new Error(result.message || 'The code could not be verified.');
+                verifiedResetCode = code;
+                verifyResetCodeForm.hidden = true;
+                newPasswordForm.hidden = false;
+                resetHelp.textContent = 'Choose a new password and enter it again to confirm.';
+                document.getElementById('new-password').focus();
+            } catch (error) {
+                showToast(error.message || 'The code is invalid or expired.', 'error');
+            } finally {
+                button.disabled = false;
+                button.textContent = 'Verify code';
+            }
+        }
+
+        async function saveNewPassword(event) {
+            event.preventDefault();
+            const newPassword = document.getElementById('new-password').value;
+            const confirmPassword = document.getElementById('confirm-new-password').value;
+            if (newPassword !== confirmPassword) {
+                showToast('The passwords do not match.', 'error');
+                return;
+            }
+
+            const button = document.getElementById('save-new-password-button');
+            button.disabled = true;
+            button.textContent = 'Changing password…';
+            try {
+                const response = await UserAPI.resetPassword({
+                    email: resetEmail,
+                    code: verifiedResetCode,
+                    newPassword,
+                    confirmPassword
+                });
+                showToast(response.message || 'Password changed. You can now sign in.', 'success');
+                document.getElementById('forgot-password-panel').hidden = true;
+                document.getElementById('login-panel').hidden = false;
+                document.getElementById('email').value = resetEmail;
+                document.getElementById('password').value = '';
+                document.getElementById('reset-code').value = '';
+                document.getElementById('new-password').value = '';
+                document.getElementById('confirm-new-password').value = '';
+                resetEmail = '';
+                verifiedResetCode = '';
+            } catch (error) {
+                showToast(error.message || 'Could not change the password.', 'error');
+            } finally {
+                button.disabled = false;
+                button.textContent = 'Change password';
+            }
+        }
+
         async function handleLogin(e) {
             e.preventDefault();
             const data = {
@@ -57,7 +223,9 @@
                 }
                 setLoggedInUser(user);
                 showToast(`Welcome back, ${user.name}!`, 'success');
-                setTimeout(() => window.location.href = '../index.html', 1000);
+                const returnTo = new URLSearchParams(window.location.search).get('returnTo');
+                const destination = returnTo && returnTo.startsWith('../pages/') ? returnTo : '../index.html';
+                setTimeout(() => window.location.replace(destination), 700);
             } catch (err) {
                 showToast(err.message, 'error');
             }

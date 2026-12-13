@@ -14,6 +14,7 @@ public interface ShowRepository extends JpaRepository<Show,Long> {
   List<Show> findByScreenId(Long screenId);
   List<Show> findByMovieIdAndShowDate(Long movieId, LocalDate showDate);
   List<Show> findByScreenIdAndShowDate(Long screenId, LocalDate showDate);
+  boolean existsByScreenIdAndMovieIdAndShowDateAndStartTime(Long screenId, Long movieId, LocalDate showDate, java.time.LocalTime startTime);
   List<Show> findByScreen_Theater_City_IdAndShowDateGreaterThanEqualOrderByShowDateAscStartTimeAsc(Long cityId, LocalDate fromDate);
 
 
