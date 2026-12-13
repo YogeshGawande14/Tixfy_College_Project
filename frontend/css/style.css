@@ -1492,6 +1492,23 @@ h1, h2, h3, h4, .logo { font-family: "Plus Jakarta Sans", Inter, ui-sans-serif, 
 .navbar .nav-links::-webkit-scrollbar { display:none; }
 .navbar .nav-user { flex:0 0 auto; min-width:max-content; margin-left:auto; white-space:nowrap; z-index:1001; }
 .navbar .nav-user .nav-greeting { color:var(--text-muted); font-size:.9rem; }
+
+/* Home search suggestions */
+.hero-copy .home-search { position:relative; width:min(100%,620px); z-index:5; }
+.hero-copy .home-search .search-bar { max-width:none; width:100%; }
+.home-search-suggestions { position:absolute; top:calc(100% + .55rem); left:0; right:0; max-height:min(390px,60vh); overflow:auto; padding:.4rem; border:1px solid rgba(255,255,255,.12); border-radius:16px; background:rgba(23,24,30,.98); box-shadow:0 22px 55px rgba(0,0,0,.48); backdrop-filter:blur(18px); }
+.home-search-suggestions[hidden] { display:none !important; }
+.home-search-result { display:flex; align-items:center; gap:.85rem; min-height:64px; padding:.55rem .7rem; border-radius:11px; color:var(--white); text-decoration:none; transition:background .16s ease; }
+.home-search-result:hover,.home-search-result[aria-selected="true"] { background:rgba(255,255,255,.075); }
+.home-search-poster { display:grid; place-items:center; width:38px; height:50px; flex:0 0 38px; overflow:hidden; border-radius:6px; background:linear-gradient(145deg,rgba(255,43,85,.28),rgba(0,229,255,.12)); color:#ff7890; }
+.home-search-poster img { width:100%; height:100%; object-fit:cover; }
+.home-search-result-copy { display:grid; gap:.18rem; min-width:0; }
+.home-search-result-copy strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.93rem; }
+.home-search-result-copy small { color:#a8a9b3; font-size:.78rem; }
+.home-search-result-arrow { margin-left:auto; color:#69eafa; }
+.home-search-all { display:flex; justify-content:space-between; align-items:center; gap:.6rem; margin-top:.3rem; padding:.8rem .75rem .65rem; border-top:1px solid rgba(255,255,255,.08); color:#72e9f7; font-size:.84rem; font-weight:700; text-decoration:none; }
+.home-search-no-results { padding:1rem .8rem; color:#b7b8c2; font-size:.88rem; }
+@media (max-width:640px) { .home-search-suggestions { max-height:55vh; } }
 @media (max-width:980px) {
   .navbar .nav-links { justify-content:flex-start; }
 }

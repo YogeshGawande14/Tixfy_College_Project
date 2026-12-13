@@ -108,6 +108,8 @@
           await populateCities();
           populateFilters();
           moviesLoaded = true;
+          const requestedSearch = new URLSearchParams(window.location.search).get("search");
+          if (requestedSearch) document.getElementById("search").value = requestedSearch;
           const requestedLanguage = new URLSearchParams(window.location.search).get("language");
           if (requestedLanguage) document.getElementById("lang-filter").value = requestedLanguage;
           filterMovies();
