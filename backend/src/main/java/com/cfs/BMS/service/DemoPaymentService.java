@@ -14,6 +14,9 @@ import com.cfs.BMS.enums.PaymentStatus;
 import com.cfs.BMS.repository.BookingRepository;
 import com.cfs.BMS.repository.DemoPaymentAttemptRepository;
 import com.cfs.BMS.repository.SeatRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -30,6 +33,7 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class DemoPaymentService {
+    private static final Logger log = LoggerFactory.getLogger(DemoPaymentService.class);
     private static final int HOLD_MINUTES = 10;
     private static final int MAX_SEATS = 10;
 
@@ -77,15 +81,28 @@ public class DemoPaymentService {
         }
         if (amountPaise <= 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid booking amount.");
 
-        Booking booking = bookingRepository.save(Booking.builder().user(user).show(show).seats(seats)
-                .totalPrice(total.doubleValue()).status(BookingStatus.PENDING)
-                .paymentStatus(PaymentStatus.PENDING).build());
+        Booking booking;
+        try {
+            booking = bookingRepository.saveAndFlush(Booking.builder().user(user).show(show).seats(seats)
+                    .totalPrice(total.doubleValue()).status(BookingStatus.PENDING)
+                    .paymentStatus(PaymentStatus.PENDING).build());
+        } catch (DataAccessException exception) {
+            log.error("Demo checkout could not save the pending booking", exception);
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
+                    "We could not start the demo checkout. Refresh the seats and try again.", exception);
+        }
         DemoPaymentAttempt attempt = new DemoPaymentAttempt();
         attempt.setBookingId(booking.getId());
         attempt.setAmountPaise(amountPaise);
         attempt.setPaymentReference("DEMO-" + UUID.randomUUID());
         attempt.setStatus(DemoPaymentStatus.PENDING);
-        attemptRepository.save(attempt);
+        try {
+            attemptRepository.saveAndFlush(attempt);
+        } catch (DataAccessException exception) {
+            log.error("Demo checkout could not save the payment attempt", exception);
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
+                    "The booking was created, but the demo payment session could not be saved. Check the backend Run output.", exception);
+        }
         return new DemoPaymentSessionResponse(booking.getId(), attempt.getPaymentReference(), amountPaise,
                 "INR", DemoPaymentStatus.PENDING.name(), true);
     }
