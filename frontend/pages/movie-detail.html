@@ -4,12 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Movie - Tixify</title>
-    <link rel="stylesheet" href="../css/style.css?v=live-crowd-recommendations">
+    <link rel="stylesheet" href="../css/style.css?v=layout-motion-20261214">
 </head>
 <body class="page-detail">
 
     <nav class="navbar">
-        <a href="../index.html" class="logo">Tixify</a>
+        <a href="../index.html" class="logo"><svg class="logo-mark" viewBox="0 0 34 34" aria-hidden="true"><defs><linearGradient id="tixify-logo-gradient" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1d4ed8"/><stop offset="1" stop-color="#0284c7"/></linearGradient><mask id="tixify-ticket-mask"><rect width="34" height="34" fill="white"/><circle cx="1" cy="17" r="3" fill="black"/><circle cx="33" cy="17" r="3" fill="black"/></mask></defs><rect x="1" y="1" width="32" height="32" rx="9" fill="url(#tixify-logo-gradient)"/><path d="M8 8.5h18v17H8z" fill="white" mask="url(#tixify-ticket-mask)"/><path d="m15 12.5 7 4.5-7 4.5z" fill="#1d4ed8"/></svg><span class="logo-wordmark"><span class="logo-tix">Tix</span><span class="logo-ify">ify</span></span></a>
         <div class="nav-links">
             <a href="../index.html">Home</a>
             <a href="movies.html" class="active">Movies</a>
@@ -54,6 +54,12 @@
             <div class="booking-summary" id="booking-summary" style="margin-top:1.5rem; display:none;">
                 <h3>Booking Summary</h3>
                 <div id="summary-content"></div>
+            </div>
+            <div class="booking-phone-field">
+                <label for="booking-phone">Mobile number</label>
+                <input id="booking-phone" type="tel" inputmode="numeric" autocomplete="tel-national"
+                       pattern="[6-9][0-9]{9}" maxlength="10" placeholder="Enter 10-digit mobile number" required>
+                <small>Ticket confirmation SMS with date, time, and seat details will be sent to this number.</small>
             </div>
             <p id="payment-message" class="payment-message" role="status" aria-live="polite"></p>
             <button class="btn btn-primary btn-block" style="margin-top:1rem;" id="confirm-btn" onclick="confirmBooking()" disabled>Proceed to Pay with Razorpay</button>
@@ -110,7 +116,7 @@
                 document.title = `${movie.title} - Tixify`;
                 document.getElementById('movie-detail').innerHTML = `
                     <div class="movie-poster-frame">
-                        ${movie.posterUrl ? `<img src="${movie.posterUrl}" alt="${movie.title} poster">` : '<span>🎬</span>'}
+                        ${movie.posterUrl ? `<img src="${movie.posterUrl}" alt="${movie.title} poster">` : '<span>Film</span>'}
                     </div>
                     <div class="movie-copy">
                         <h1 style="font-size:2rem; margin-bottom:0.5rem;">${movie.title}</h1>
@@ -121,7 +127,7 @@
                             ${movie.durationMinutes ? `<span class="badge" style="background:rgba(255,255,255,0.1);color:var(--text-muted);">⏱ ${movie.durationMinutes} min</span>` : ''}
                         </div>
                         <p style="color:var(--text-muted); line-height:1.8; margin-bottom:1rem;">${movie.description || 'No description available.'}</p>
-                        ${movie.releaseDate ? `<p style="color:var(--text-muted); font-size:0.9rem;">📅 Release: ${movie.releaseDate}</p>` : ''}
+                        ${movie.releaseDate ? `<p style="color:var(--text-muted); font-size:0.9rem;">Release date: ${movie.releaseDate}</p>` : ''}
                     </div>
                 `;
                 const poster = document.querySelector('.movie-poster-frame img');
@@ -129,7 +135,7 @@
                     poster.remove();
                     const frame = document.querySelector('.movie-poster-frame');
                     frame.classList.add('is-missing');
-                    frame.textContent = '🎬';
+                    frame.textContent = 'Film';
                 }, { once: true });
                 TixifyRecommendations.trackViewed(movie);
                 loadMoreLikeThis(movie);
@@ -252,8 +258,8 @@
                     return `
                     <div class="show-card">
                         <div class="show-info">
-                            <h4>🎥 ${escapeHtml(s.screen?.theater?.name || 'Theater')} - ${escapeHtml(s.screen?.name || 'Screen')}</h4>
-                            <p>📅 ${escapeHtml(s.showDate)} &nbsp; 🕐 ${escapeHtml(s.startTime)}${s.endTime ? ' - ' + escapeHtml(s.endTime) : ''}</p>
+                            <h4>${escapeHtml(s.screen?.theater?.name || 'Theater')} - ${escapeHtml(s.screen?.name || 'Screen')}</h4>
+                            <p>Date: ${escapeHtml(s.showDate)} &nbsp; Time: ${escapeHtml(s.startTime)}${s.endTime ? ' - ' + escapeHtml(s.endTime) : ''}</p>
                             <p style="font-size:0.8rem; color:var(--text-muted);">${escapeHtml(s.screen?.theater?.city?.name || '')} · ${escapeHtml(s.screen?.theater?.address || '')}</p>
                             <span class="crowd-badge crowd-loading" data-show-occupancy="${escapeHtml(s.id)}" aria-live="polite">Checking live crowd…</span>
                         </div>
@@ -401,18 +407,27 @@
             if (!user) { showToast('Please login', 'error'); return; }
             if (selectedSeatIds.length === 0) { showToast('Select at least one seat', 'error'); return; }
 
+            const phoneInput = document.getElementById('booking-phone');
+            const phone = phoneInput.value.trim();
+            const paymentMessage = document.getElementById('payment-message');
+            if (!/^[6-9][0-9]{9}$/.test(phone)) {
+                paymentMessage.textContent = 'Enter a valid 10-digit Indian mobile number to continue.';
+                phoneInput.focus();
+                return;
+            }
+
             const confirmButton = document.getElementById('confirm-btn');
             confirmButton.disabled = true;
             confirmButton.textContent = 'Preparing secure checkout…';
-            const paymentMessage = document.getElementById('payment-message');
             paymentMessage.textContent = '';
-            const selectionKey = `${currentShow.id}:${[...selectedSeatIds].sort((a, b) => a - b).join(',')}:${user.id}`;
+            const selectionKey = `${currentShow.id}:${[...selectedSeatIds].sort((a, b) => a - b).join(',')}:${user.id}:${phone}`;
             try {
                 if (!pendingPaymentOrder || pendingPaymentSelection !== selectionKey) {
                     pendingPaymentOrder = await PaymentAPI.createOrder({
                         userId: user.id,
                         showId: currentShow.id,
-                        selectedSeats: selectedSeatIds
+                        selectedSeats: selectedSeatIds,
+                        phone
                     });
                     pendingPaymentSelection = selectionKey;
                 }
@@ -426,7 +441,7 @@
                     currency: pendingPaymentOrder.currency,
                     name: 'Tixify',
                     description: `Movie tickets · ${selectedSeatIds.length} seat${selectedSeatIds.length === 1 ? '' : 's'}`,
-                    prefill: { name: user.name || '', email: user.email || '', contact: user.phone || '' },
+                    prefill: { name: user.name || '', email: user.email || '', contact: phone },
                     notes: { bookingId: String(pendingPaymentOrder.bookingId) },
                     theme: { color: '#f43f5e' },
                     handler: async function (response) {
@@ -436,7 +451,8 @@
                                 razorpay_order_id: response.razorpay_order_id,
                                 razorpay_payment_id: response.razorpay_payment_id,
                                 razorpay_signature: response.razorpay_signature,
-                                bookingId: pendingPaymentOrder.bookingId
+                                bookingId: pendingPaymentOrder.bookingId,
+                                phone
                             });
                             if (!verified?.verified || verified.paymentStatus !== 'PAID')
                                 throw new Error('Payment could not be confirmed. Please retry verification.');

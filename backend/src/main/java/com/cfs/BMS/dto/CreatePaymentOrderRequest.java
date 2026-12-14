@@ -4,4 +4,4 @@ import com.fasterxml.jackson.annotation.JsonAlias;
 import java.util.List;
 
 public record CreatePaymentOrderRequest(Long showId,
-        @JsonAlias("selectedSeats") List<Long> seatIds, Long userId) {}
+        @JsonAlias("selectedSeats") List<Long> seatIds, Long userId, String phone) {}

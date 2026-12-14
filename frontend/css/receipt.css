@@ -82,3 +82,31 @@
     .ticket-qr-panel::before, .ticket-qr-panel::after, .ticket-divider span { background: #fff; }
     .ticket-divider::before, .ticket-divider::after { border-color: #aaa; }
 }
+
+
+/* Tixify light ticket styling */
+.receipt-page { color:#0f172a; background:linear-gradient(135deg,#fff,#ebf3fe); }
+.receipt-heading .eyebrow { color:#1d4ed8; }
+.receipt-email-status { border-color:#f3d8a6; background:#fffbeb; color:#854d0e; }
+.receipt-email-status.is-sent { border-color:#bbf7d0; background:#f0fdf4; color:#166534; }
+.ticket-card { border-color:#e2e8f0; background:#fff; box-shadow:0 18px 48px rgba(15,23,42,.1); }
+.ticket-brand { color:#1d4ed8; }
+.ticket-brand span { color:#0284c7; }
+.ticket-label,.ticket-kicker,.ticket-details span,.ticket-bottom-row span { color:#64748b; }
+.ticket-status { border-color:#bbf7d0; color:#166534; background:#f0fdf4; }
+.ticket-card.is-cancelled .ticket-status { color:#be123c; background:#fff1f2; border-color:#fecdd3; }
+.ticket-main h2,.ticket-details strong,.ticket-code,.ticket-scan-title,.receipt-error h2 { color:#0f172a; }
+.ticket-venue,.ticket-booked-at,.ticket-scan-copy,.receipt-email-composer p { color:#64748b; }
+.receipt-seat-separator,.ticket-total strong { color:#1d4ed8; }
+.ticket-divider::before,.ticket-divider::after { border-color:#cbd5e1; }
+.ticket-divider span,.ticket-qr-panel::before,.ticket-qr-panel::after { background:#f4f7fb; }
+.ticket-qr-panel { border-color:#cbd5e1; background:#f8fafc; }
+.ticket-scan-title { color:#0f172a; }
+.receipt-email-composer label { color:#334155; }
+.receipt-email-composer label span { color:#64748b; }
+.receipt-email-composer textarea { border-color:#cbd5e1; background:#f8fafc; color:#0f172a; }
+.receipt-email-composer textarea:focus { border-color:#2563eb; box-shadow:0 0 0 3px rgba(37,99,235,.12); }
+.receipt-email-composer textarea::placeholder { color:#64748b; }
+.btn-quiet { border-color:#cbd5e1; color:#334155; background:#fff; }
+.btn-quiet:hover { border-color:#94a3b8; color:#0f172a; background:#f1f5f9; }
+.receipt-spinner { border-color:#dbe3ef; border-top-color:#1d4ed8; }

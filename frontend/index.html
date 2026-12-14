@@ -4,12 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Tixify</title>
-      <link rel="stylesheet" href="css/style.css?v=live-crowd-recommendations" />
+      <link rel="preconnect" href="https://fonts.googleapis.com" />
+      <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+      <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+      <link rel="stylesheet" href="css/style.css?v=layout-motion-20261214" />
   </head>
   <body class="page-home">
     <!-- NAVBAR -->
     <nav class="navbar">
-      <a href="index.html" class="logo">Tixify</a>
+      <a href="index.html" class="logo"><svg class="logo-mark" viewBox="0 0 34 34" aria-hidden="true"><defs><linearGradient id="tixify-logo-gradient" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1d4ed8"/><stop offset="1" stop-color="#0284c7"/></linearGradient><mask id="tixify-ticket-mask"><rect width="34" height="34" fill="white"/><circle cx="1" cy="17" r="3" fill="black"/><circle cx="33" cy="17" r="3" fill="black"/></mask></defs><rect x="1" y="1" width="32" height="32" rx="9" fill="url(#tixify-logo-gradient)"/><path d="M8 8.5h18v17H8z" fill="white" mask="url(#tixify-ticket-mask)"/><path d="m15 12.5 7 4.5-7 4.5z" fill="#1d4ed8"/></svg><span class="logo-wordmark"><span class="logo-tix">Tix</span><span class="logo-ify">ify</span></span></a>
       <div class="nav-links">
         <a href="index.html" class="active">Home</a>
         <a href="pages/movies.html">Movies</a>
@@ -17,11 +20,7 @@
         <a href="pages/bookings.html">My Bookings</a>
         <a href="pages/admin.html">Admin</a>
       </div>
-      <div class="nav-user" id="nav-user"></div>
-    </nav>
-
-    <!-- CITY BAR -->
-    <div class="city-bar home-city-bar" id="city-bar">
+      <div class="city-bar home-city-bar" id="city-bar">
       <div class="home-city-control">
         <span class="home-city-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none"><path d="M19 10.2c0 5.1-7 11-7 11s-7-5.9-7-11a7 7 0 1 1 14 0Z" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="10" r="2.4" stroke="currentColor" stroke-width="1.7"/></svg>
@@ -42,6 +41,12 @@
         <span class="home-city-note"><i></i> LOCAL SHOWS &amp; THEATRES</span>
       </div>
     </div>
+      <a class="partner-join-link" href="pages/theatre-registration.html" target="_blank" rel="noopener" aria-label="Register your theatre with Tixify">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3.5 20.5h17M5 20V8.5h14V20M8 8.5V5h8v3.5M8 12h2m4 0h2m-8 3h2m4 0h2m-4 5v-4h3v4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Register theatre</span>
+      </a>
+      <div class="nav-user" id="nav-user"></div>
+    </nav>
 
     <!-- HERO -->
     <section class="hero">
@@ -89,7 +94,16 @@
       <div class="grid grid-4" id="recommendations-grid"></div>
     </section>
 
-    <script src="js/api.js?v=live-crowd-recommendations"></script>
+    <footer class="partner-footer">
+      <div><strong>Partner with Tixify</strong><p>Bring your cinema and showtimes to moviegoers in your city.</p></div>
+      <nav aria-label="Theatre partner portals">
+        <a href="pages/theatre-registration.html" target="_blank" rel="noopener">Register a theatre</a>
+        <a href="pages/theatre-admin.html" target="_blank" rel="noopener">Theatre partner login</a>
+        <a href="pages/super-admin.html" target="_blank" rel="noopener">Tixify Super Admin</a>
+      </nav>
+    </footer>
+
+    <script src="js/api.js?v=theatre-portals-20261213"></script>
     <script src="js/utils.js?v=auth-nav-20261213"></script>
     <script src="js/recommendations.js?v=movie-interests"></script>
     <script>
@@ -100,7 +114,6 @@
       let spotlightMovies = [];
       let spotlightIndex = 0;
       let spotlightTimer = null;
-      let spotlightPaused = false;
 
       async function loadCities() {
         try {
@@ -381,17 +394,13 @@ renderInterestPicker(allMovies);
         spotlightIndex %= spotlightMovies.length;
         const movie = spotlightMovies[spotlightIndex % spotlightMovies.length];
         const imageMarkup = movie.posterUrl ? `<img src="${escapeHtml(movie.posterUrl)}" alt="" aria-hidden="true">` : "";
-        root.innerHTML = `<div class="spotlight-backdrop">${imageMarkup}</div><div class="spotlight-content"><span class="spotlight-tag"><i></i> TIXIFY SPOTLIGHT</span><p class="eyebrow">${escapeHtml(selectedCity?.name || "YOUR CITY")} · ${escapeHtml(movie.language || "CINEMA")}</p><h2>${escapeHtml(movie.title)}</h2><p>${escapeHtml(movie.description || "Discover this story on the big screen.")}</p><a class="btn btn-primary" href="pages/movie-detail.html?id=${encodeURIComponent(movie.id)}">${noCityShowtimes ? "Explore movie" : "View showtimes"} <span aria-hidden="true">→</span></a></div><div class="spotlight-controls"><button type="button" class="spotlight-pause" data-pause aria-label="${spotlightPaused ? "Resume" : "Pause"} spotlight rotation">${spotlightPaused ? "Play" : "Pause"}</button><button type="button" class="spotlight-arrow" data-step="-1" aria-label="Previous spotlight">‹</button><span>${String(spotlightIndex + 1).padStart(2, "0")} / ${String(spotlightMovies.length).padStart(2, "0")}</span><button type="button" class="spotlight-arrow" data-step="1" aria-label="Next spotlight">›</button></div>`;
-        root.querySelector("[data-pause]").addEventListener("click", () => {
-          spotlightPaused = !spotlightPaused;
-          renderSpotlight(spotlightMovies, noCityShowtimes);
-        });
+        root.innerHTML = `<div class="spotlight-backdrop">${imageMarkup}</div><div class="spotlight-content"><span class="spotlight-tag"><i></i> TIXIFY SPOTLIGHT</span><p class="eyebrow">${escapeHtml(selectedCity?.name || "YOUR CITY")} · ${escapeHtml(movie.language || "CINEMA")}</p><h2>${escapeHtml(movie.title)}</h2><p>${escapeHtml(movie.description || "Discover this story on the big screen.")}</p><a class="btn btn-primary" href="pages/movie-detail.html?id=${encodeURIComponent(movie.id)}">${noCityShowtimes ? "Explore movie" : "View showtimes"} <span aria-hidden="true">→</span></a></div><div class="spotlight-controls"><button type="button" class="spotlight-arrow" data-step="-1" aria-label="Previous spotlight">‹</button><span>${String(spotlightIndex + 1).padStart(2, "0")} / ${String(spotlightMovies.length).padStart(2, "0")}</span><button type="button" class="spotlight-arrow" data-step="1" aria-label="Next spotlight">›</button></div>`;
         root.querySelectorAll("[data-step]").forEach((button) => button.addEventListener("click", () => {
           spotlightIndex = (spotlightIndex + Number(button.dataset.step) + spotlightMovies.length) % spotlightMovies.length;
           renderSpotlight(spotlightMovies, noCityShowtimes);
         }));
         clearInterval(spotlightTimer);
-        if (spotlightMovies.length > 1 && !spotlightPaused && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) spotlightTimer = setInterval(() => {
+        if (spotlightMovies.length > 1 && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) spotlightTimer = setInterval(() => {
           spotlightIndex = (spotlightIndex + 1) % spotlightMovies.length;
           renderSpotlight(spotlightMovies, noCityShowtimes);
         }, 6500);

@@ -1,0 +1,324 @@
+(() => {
+    'use strict';
+
+    const byId = (id) => document.getElementById(id);
+    const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[char]);
+    const errorText = (error) => error?.message || 'Something went wrong. Please try again.';
+    const dateText = (value) => value ? new Date(`${value}T00:00:00`).toLocaleDateString() : '—';
+    const moneyText = (value) => `₹${Number(value || 0).toLocaleString('en-IN')}`;
+
+    function setError(id, text = '') {
+        const target = byId(id);
+        if (target) target.textContent = text;
+    }
+
+    function initRegistration() {
+        const form = byId('theatre-registration-form');
+        if (!form) return;
+
+        const citySelect = byId('theatre-city');
+        CityAPI.getAll().then((cities) => {
+            citySelect.innerHTML = '<option value="">Choose a city</option>' + cities.map((city) =>
+                `<option value="${escapeHtml(city.id)}">${escapeHtml(city.name)}${city.state ? `, ${escapeHtml(city.state)}` : ''}</option>`
+            ).join('');
+        }).catch((error) => setError('theatre-step-one-error', `Could not load cities: ${errorText(error)}`));
+
+        const showStep = (step) => {
+            document.querySelectorAll('[data-step-panel]').forEach((panel) => { panel.hidden = panel.dataset.stepPanel !== String(step); });
+            document.querySelectorAll('[data-step-indicator]').forEach((indicator) => {
+                const number = Number(indicator.dataset.stepIndicator);
+                indicator.classList.toggle('is-current', number === step);
+                indicator.classList.toggle('is-complete', number < step);
+            });
+        };
+        byId('theatre-next-step').addEventListener('click', () => {
+            setError('theatre-step-one-error');
+            const fields = [...form.querySelectorAll('[data-step-panel="1"] input, [data-step-panel="1"] select')];
+            const invalid = fields.find((field) => !field.reportValidity());
+            if (invalid) return;
+            showStep(2);
+            byId('manager-name').focus();
+        });
+        byId('theatre-previous-step').addEventListener('click', () => showStep(1));
+
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            setError('theatre-step-two-error');
+            if (!form.reportValidity()) return;
+            if (byId('manager-password').value !== byId('manager-password-confirm').value) {
+                setError('theatre-step-two-error', 'The passwords do not match.');
+                byId('manager-password-confirm').focus();
+                return;
+            }
+            const submit = byId('theatre-submit');
+            submit.disabled = true;
+            submit.textContent = 'Submitting…';
+            const payload = {
+                theatreName: byId('theatre-name').value.trim(),
+                cityId: Number(citySelect.value),
+                address: byId('theatre-address').value.trim(),
+                licenseNumber: byId('theatre-license').value.trim(),
+                totalScreens: Number(byId('theatre-screens').value),
+                seatingCapacity: Number(byId('theatre-capacity').value),
+                managerName: byId('manager-name').value.trim(),
+                managerEmail: byId('manager-email').value.trim(),
+                managerPhone: byId('manager-phone').value.replace(/\D/g, ''),
+                password: byId('manager-password').value
+            };
+            try {
+                const application = await PortalAPI.registerTheatre(payload);
+                byId('theatre-application-id').textContent = `#${application.id}`;
+                byId('theatre-registration-form-wrap').hidden = true;
+                byId('theatre-registration-success').hidden = false;
+            } catch (error) {
+                setError('theatre-step-two-error', errorText(error));
+            } finally {
+                submit.disabled = false;
+                submit.textContent = 'Submit for review';
+            }
+        });
+    }
+
+    async function initManagerPortal() {
+        const form = byId('theatre-manager-login-form');
+        if (!form) return;
+        const loginView = byId('theatre-manager-login-view');
+        const dashboard = byId('theatre-manager-dashboard');
+        const storedUser = typeof getPortalUser === 'function' ? getPortalUser() : null;
+        const storedToken = sessionStorage.getItem('tixify_portal_token');
+        const showLoginError = (message) => setError('theatre-manager-login-error', message);
+
+        async function loadDashboard() {
+            const info = await PortalAPI.dashboard();
+            byId('theatre-manager-title').textContent = info.theatreName || 'Your theatre';
+            byId('theatre-manager-city').textContent = info.cityName || '';
+            byId('theatre-manager-status').textContent = info.status || 'ACTIVE';
+            byId('theatre-manager-stats').innerHTML = [
+                ['Screens', info.screenCount], ['Upcoming shows', info.activeShows], ['Bookings', info.bookings], ['Paid revenue', moneyText(info.revenue)]
+            ].map(([label, value]) => `<article class="portal-stat"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></article>`).join('');
+            loginView.hidden = true;
+            dashboard.hidden = false;
+            await Promise.all([loadManagerMovies(), loadManagerScreens(), loadManagerShows(), loadManagerBookings()]);
+        }
+
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            showLoginError('');
+            if (!form.reportValidity()) return;
+            const submit = byId('theatre-manager-login-submit');
+            submit.disabled = true;
+            submit.textContent = 'Signing in…';
+            try {
+                const result = await UserAPI.portalLogin({ email: byId('theatre-manager-email').value.trim(), password: byId('theatre-manager-password').value });
+                if (result.role !== 'THEATRE_ADMIN') throw new Error('Use the Super Admin portal for this account.');
+                setPortalUser(result);
+                await loadDashboard();
+            } catch (error) {
+                showLoginError(errorText(error));
+            } finally {
+                submit.disabled = false;
+                submit.textContent = 'Sign in to theatre portal';
+            }
+        });
+
+        if (storedToken && storedUser?.role === 'THEATRE_ADMIN') {
+            try { await loadDashboard(); }
+            catch (error) { showLoginError(`${errorText(error)} Sign in again if your session expired.`); }
+        }
+
+        document.querySelectorAll('[data-manager-tab]').forEach((button) => button.addEventListener('click', () => {
+            document.querySelectorAll('[data-manager-tab]').forEach((tab) => tab.setAttribute('aria-selected', String(tab === button)));
+            document.querySelectorAll('[data-manager-panel]').forEach((panel) => { panel.hidden = panel.dataset.managerPanel !== button.dataset.managerTab; });
+        }));
+        document.querySelectorAll('[data-manager-panel]').forEach((panel) => { panel.hidden = panel.dataset.managerPanel !== 'shows'; });
+
+        async function loadManagerMovies() {
+            const select = byId('theatre-show-movie');
+            try {
+                const movies = await MovieAPI.getAll();
+                select.innerHTML = '<option value="">Choose movie</option>' + movies.map((movie) => `<option value="${escapeHtml(movie.id)}">${escapeHtml(movie.title)}</option>`).join('');
+            } catch (error) { setError('theatre-show-error', `Could not load movies: ${errorText(error)}`); }
+        }
+        async function loadManagerScreens() {
+            try {
+                const [screens, info] = await Promise.all([PortalAPI.screens(), PortalAPI.dashboard()]);
+                byId('theatre-show-screen').innerHTML = '<option value="">Choose screen</option>' + screens.map((screen) => `<option value="${escapeHtml(screen.id)}">${escapeHtml(screen.name)} · ${escapeHtml(screen.totalSeats)} seats</option>`).join('');
+                byId('theatre-screen-capacity').textContent = `${screens.length} of ${info.totalScreens} screens · ${screens.reduce((sum, screen) => sum + Number(screen.totalSeats || 0), 0)} of ${info.seatingCapacity} seats assigned`;
+                const screenList = byId('theatre-screens-list');
+                screenList.innerHTML = screens.length ? screens.map((screen) => `<article class="portal-row-card"><div><h3>${escapeHtml(screen.name)}</h3><p>${escapeHtml(screen.totalSeats)} seats · Screen ID ${escapeHtml(screen.id)}</p></div><div class="portal-row-actions"><span class="portal-status active">READY</span><button class="btn btn-outline btn-sm" type="button" data-edit-screen="${escapeHtml(screen.id)}">Rename</button></div></article>`).join('') : '<div class="portal-empty">Add your first screen to start scheduling shows.</div>';
+                screenList.querySelectorAll('[data-edit-screen]').forEach((button) => button.addEventListener('click', () => {
+                    const screen = screens.find((item) => String(item.id) === button.dataset.editScreen);
+                    if (!screen) return;
+                    byId('theatre-screen-id').value = screen.id;
+                    byId('theatre-screen-name').value = screen.name || '';
+                    byId('theatre-screen-seats').value = screen.totalSeats || '';
+                    byId('theatre-screen-seats').readOnly = true;
+                    byId('theatre-screen-save').textContent = 'Save screen name';
+                    byId('theatre-screen-cancel-edit').hidden = false;
+                    byId('theatre-screen-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }));
+            } catch (error) { setError('theatre-screen-error', errorText(error)); }
+        }
+        async function loadManagerShows() {
+            try {
+                const shows = await PortalAPI.shows();
+                const occupancyResults = await Promise.allSettled(shows.map((show) => ShowAPI.getOccupancy(show.id)));
+                const list = byId('theatre-shows-list');
+                list.innerHTML = shows.length ? shows.map((show, index) => {
+                    const occupancy = occupancyResults[index].status === 'fulfilled' ? occupancyResults[index].value : null;
+                    const percent = Number(occupancy?.occupancyPercentage || 0);
+                    const occupancyClass = percent > 75 ? 'high' : percent > 40 ? 'moderate' : 'low';
+                    const occupancyLabel = occupancy ? `${percent}% full · ${occupancy.bookedSeats}/${occupancy.totalSeats} seats` : 'Occupancy unavailable';
+                    return `<article class="portal-row-card"><div><h3>${escapeHtml(show.movie?.title || 'Movie')}</h3><p>${escapeHtml(show.screen?.name || 'Screen')} · ${dateText(show.showDate)} · ${escapeHtml(show.startTime || '')} · ${moneyText(show.ticketPrice)}</p><span class="portal-occupancy ${occupancyClass}">${escapeHtml(occupancyLabel)}</span></div><div class="portal-row-actions"><button class="btn btn-outline btn-sm" type="button" data-edit-show="${escapeHtml(show.id)}">Edit</button><button class="btn btn-outline btn-sm" type="button" data-delete-show="${escapeHtml(show.id)}">Remove</button></div></article>`;
+                }).join('') : '<div class="portal-empty">No showtimes yet. Add a show using the form above.</div>';
+                list.querySelectorAll('[data-edit-show]').forEach((button) => button.addEventListener('click', () => {
+                    const show = shows.find((item) => String(item.id) === button.dataset.editShow);
+                    if (!show) return;
+                    byId('theatre-show-id').value = show.id;
+                    byId('theatre-show-movie').value = show.movie?.id || '';
+                    byId('theatre-show-screen').value = show.screen?.id || '';
+                    byId('theatre-show-date').value = show.showDate || '';
+                    byId('theatre-show-price').value = show.ticketPrice || '';
+                    byId('theatre-show-start').value = show.startTime || '';
+                    byId('theatre-show-end').value = show.endTime || '';
+                    byId('theatre-show-save').textContent = 'Save changes';
+                    byId('theatre-show-cancel-edit').hidden = false;
+                    byId('theatre-show-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }));
+                list.querySelectorAll('[data-delete-show]').forEach((button) => button.addEventListener('click', async () => {
+                    if (!confirm('Remove this showtime? Shows with bookings cannot be removed.')) return;
+                    try { await PortalAPI.deleteShow(button.dataset.deleteShow); await loadManagerShows(); }
+                    catch (error) { setError('theatre-show-error', errorText(error)); }
+                }));
+            } catch (error) { setError('theatre-show-error', errorText(error)); }
+        }
+        async function loadManagerBookings() {
+            try {
+                const bookings = await PortalAPI.bookings();
+                byId('theatre-bookings-empty').hidden = bookings.length > 0;
+                byId('theatre-bookings-list').innerHTML = bookings.map((booking) => `<tr><td>${escapeHtml(booking.customerName)}<br><small>${escapeHtml(booking.customerEmail)}</small></td><td>${escapeHtml(booking.movieTitle)}<br><small>${escapeHtml(booking.screenName)} · ${dateText(booking.showDate)} ${escapeHtml(booking.showTime || '')}</small></td><td>${escapeHtml((booking.seats || []).join(', '))}</td><td>${escapeHtml(booking.paymentStatus || booking.bookingStatus)}</td><td>${moneyText(booking.totalPrice)}</td></tr>`).join('');
+            } catch (error) { byId('theatre-bookings-list').innerHTML = `<tr><td colspan="5">${escapeHtml(errorText(error))}</td></tr>`; }
+        }
+
+        byId('theatre-screen-form').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            setError('theatre-screen-error');
+            const data = { name: byId('theatre-screen-name').value.trim(), totalSeats: Number(byId('theatre-screen-seats').value) };
+            try {
+                const id = byId('theatre-screen-id').value;
+                if (id) await PortalAPI.updateScreen(id, data); else await PortalAPI.addScreen(data);
+                resetScreenForm();
+                await Promise.all([loadManagerScreens(), loadManagerShows()]);
+            } catch (error) { setError('theatre-screen-error', errorText(error)); }
+        });
+        function resetScreenForm() {
+            byId('theatre-screen-form').reset();
+            byId('theatre-screen-id').value = '';
+            byId('theatre-screen-seats').readOnly = false;
+            byId('theatre-screen-save').textContent = 'Add screen';
+            byId('theatre-screen-cancel-edit').hidden = true;
+        }
+        byId('theatre-screen-cancel-edit').addEventListener('click', resetScreenForm);
+        byId('theatre-show-form').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            setError('theatre-show-error');
+            if (!event.currentTarget.reportValidity()) return;
+            const data = {
+                movieId: Number(byId('theatre-show-movie').value), screenId: Number(byId('theatre-show-screen').value),
+                showDate: byId('theatre-show-date').value, ticketPrice: Number(byId('theatre-show-price').value),
+                startTime: byId('theatre-show-start').value, endTime: byId('theatre-show-end').value || null
+            };
+            try {
+                const id = byId('theatre-show-id').value;
+                if (id) await PortalAPI.updateShow(id, data); else await PortalAPI.addShow(data);
+                resetShowForm();
+                await Promise.all([loadManagerShows(), loadDashboard()]);
+            } catch (error) { setError('theatre-show-error', errorText(error)); }
+        });
+        function resetShowForm() {
+            byId('theatre-show-form').reset();
+            byId('theatre-show-id').value = '';
+            byId('theatre-show-save').textContent = 'Add show';
+            byId('theatre-show-cancel-edit').hidden = true;
+        }
+        byId('theatre-show-cancel-edit').addEventListener('click', resetShowForm);
+    }
+
+    async function initSuperAdmin() {
+        const root = byId('super-admin-approvals');
+        if (!root) return;
+        document.querySelectorAll('[data-super-tab]').forEach((button) => button.addEventListener('click', () => {
+            document.querySelectorAll('[data-super-tab]').forEach((tab) => tab.setAttribute('aria-selected', String(tab === button)));
+            document.querySelectorAll('[data-super-panel]').forEach((panel) => { panel.hidden = panel.dataset.superPanel !== button.dataset.superTab; });
+        }));
+        const list = byId('super-admin-theatre-list');
+        const filter = byId('super-admin-status-filter');
+        const message = byId('super-admin-approval-message');
+        const rejectDialog = byId('super-admin-reject-dialog');
+        let selectedRejectId = null;
+        byId('super-admin-reject-cancel').addEventListener('click', () => rejectDialog.close());
+        byId('super-admin-reject-form').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const reason = byId('super-admin-reject-reason').value.trim();
+            if (!reason || !selectedRejectId) return;
+            const submit = byId('super-admin-reject-submit');
+            submit.disabled = true;
+            try {
+                await PortalAPI.setTheatreStatus(selectedRejectId, 'REJECTED', reason);
+                rejectDialog.close();
+                event.currentTarget.reset();
+                message.textContent = 'Theatre application rejected.';
+                await render();
+            } catch (error) { setError('super-admin-reject-error', errorText(error)); }
+            finally { submit.disabled = false; selectedRejectId = null; }
+        });
+        const render = async () => {
+            message.textContent = 'Loading theatre applications…';
+            try {
+                const applications = await PortalAPI.theatres(filter.value);
+                message.textContent = `${applications.length} theatre${applications.length === 1 ? '' : 's'}`;
+                list.innerHTML = applications.length ? applications.map((app) => {
+                    const status = String(app.status || 'PENDING').toLowerCase();
+                    const actionButtons = app.status === 'PENDING'
+                        ? `<button class="btn btn-primary btn-sm" data-status="ACTIVE" data-id="${escapeHtml(app.id)}">Approve</button><button class="btn btn-outline btn-sm" data-status="REJECTED" data-id="${escapeHtml(app.id)}">Reject</button>`
+                        : app.status === 'ACTIVE'
+                            ? `<button class="btn btn-outline btn-sm" data-status="SUSPENDED" data-id="${escapeHtml(app.id)}">Suspend</button>`
+                            : app.status === 'SUSPENDED'
+                                ? `<button class="btn btn-primary btn-sm" data-status="ACTIVE" data-id="${escapeHtml(app.id)}">Reactivate</button>` : '';
+                    return `<article class="portal-row-card"><div><div style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap"><h3>${escapeHtml(app.name)}</h3><span class="portal-status ${escapeHtml(status)}">${escapeHtml(app.status)}</span></div><p>${escapeHtml(app.cityName)} · ${escapeHtml(app.address)}</p><p>${escapeHtml(app.managerName)} · ${escapeHtml(app.managerEmail)} · ${escapeHtml(app.managerPhone)}</p><small>${escapeHtml(app.totalScreens)} screens · ${escapeHtml(app.seatingCapacity)} seats · Licence ${escapeHtml(app.licenseNumber)} · Submitted ${escapeHtml(app.createdAt || '—')}</small>${app.rejectionReason ? `<p>Reason: ${escapeHtml(app.rejectionReason)}</p>` : ''}</div><div class="portal-row-actions">${actionButtons}</div></article>`;
+                }).join('') : '<div class="portal-empty">No applications match this filter.</div>';
+                list.querySelectorAll('[data-status]').forEach((button) => button.addEventListener('click', async () => {
+                    const status = button.dataset.status;
+                    if (status === 'REJECTED') {
+                        selectedRejectId = button.dataset.id;
+                        setError('super-admin-reject-error');
+                        byId('super-admin-reject-form').reset();
+                        rejectDialog.showModal();
+                        byId('super-admin-reject-reason').focus();
+                        return;
+                    }
+                    button.disabled = true;
+                    try {
+                        await PortalAPI.setTheatreStatus(button.dataset.id, status);
+                        message.textContent = `Theatre ${status.toLowerCase()}.`;
+                        await render();
+                    } catch (error) { message.textContent = errorText(error); button.disabled = false; }
+                }));
+            } catch (error) {
+                message.textContent = errorText(error);
+                list.innerHTML = '<div class="portal-empty">Could not load theatre applications. Use the retry button.</div>';
+            }
+        };
+        filter.addEventListener('change', render);
+        byId('super-admin-refresh').addEventListener('click', render);
+        render();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        initRegistration();
+        initManagerPortal();
+        initSuperAdmin();
+    });
+})();

@@ -60,6 +60,9 @@ public class Booking {
     @Column(length = 128)
     private String razorpaySignature;
 
+    @Column(length = 10)
+    private String smsPhone;
+
     private LocalDateTime bookedAt;
 
     @PrePersist

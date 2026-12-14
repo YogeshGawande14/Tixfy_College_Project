@@ -138,7 +138,27 @@ function setLoggedInUser(user) {
     updateNavUser();
 }
 
+function isStaffPortalPage() {
+    return ['admin.html', 'admin-login.html', 'admin-register.html', 'super-admin.html', 'theatre-admin.html']
+        .includes(window.location.pathname.split('/').pop());
+}
+
+function getPortalUser() {
+    try { return JSON.parse(sessionStorage.getItem('tixify_portal_user') || 'null'); }
+    catch { sessionStorage.removeItem('tixify_portal_user'); return null; }
+}
+
+function setPortalUser(user) {
+    if (!user?.token) throw new Error('The portal did not return a secure sign-in session.');
+    sessionStorage.setItem('tixify_portal_token', user.token);
+    const safeUser = { ...user };
+    delete safeUser.token;
+    sessionStorage.setItem('tixify_portal_user', JSON.stringify(safeUser));
+    updateNavUser();
+}
+
 function getLoggedInUser() {
+    if (isStaffPortalPage()) return getPortalUser();
     try {
         const raw = localStorage.getItem('bms_user');
         return raw ? JSON.parse(raw) : null;
@@ -149,6 +169,15 @@ function getLoggedInUser() {
 }
 
 function logout() {
+    if (isStaffPortalPage()) {
+        const user = getPortalUser();
+        if (typeof PortalAPI !== 'undefined') PortalAPI.logout().catch(() => {});
+        sessionStorage.removeItem('tixify_portal_token');
+        sessionStorage.removeItem('tixify_portal_user');
+        updateNavUser();
+        window.location.replace(getPagePath(user?.role === 'THEATRE_ADMIN' ? 'pages/theatre-admin.html' : 'pages/admin-login.html'));
+        return;
+    }
     localStorage.removeItem('bms_user');
     updateNavUser();
     showToast('Logged out successfully', 'success');
@@ -169,21 +198,21 @@ function updateNavUser() {
             const href = link.getAttribute('href') || '';
             const label = link.textContent.trim();
             const isHome = label === 'Home' || /(^|\/)index\.html(?:$|[?#])/.test(href);
-            const isAdmin = /(^|\/)admin\.html(?:$|[?#])/.test(href);
-            link.hidden = user ? (isAdmin && String(user.role || '').toUpperCase() !== 'ADMIN') : !isHome;
+            const isAdmin = /(^|\/)(admin|super-admin)\.html(?:$|[?#])/.test(href);
+            link.hidden = user ? (isAdmin && !['ADMIN', 'SUPER_ADMIN'].includes(String(user.role || '').toUpperCase())) : !isHome;
         });
     }
 
-    if (navLinks && user && !navLinks.querySelector('.watch-parties-nav-link')) {
+    if (navLinks && user && !isStaffPortalPage() && !navLinks.querySelector('.watch-parties-nav-link')) {
         const link = document.createElement('a');
         link.href = getPagePath('pages/watch-parties.html');
         link.className = 'watch-parties-nav-link';
-        link.innerHTML = 'Watch Parties <span class="watch-parties-nav-count" hidden></span>';
+        link.innerHTML = 'Watch Parties <span class="watch-parties-nav-count" aria-hidden="true" hidden></span>';
         if (window.location.pathname.includes('watch-parties.html')) link.classList.add('active');
         navLinks.appendChild(link);
     }
     const watchPartyLink = navLinks?.querySelector('.watch-parties-nav-link');
-    if (!user) {
+    if (!user || isStaffPortalPage()) {
         watchPartyLink?.remove();
         watchPartyNotificationsRequested = false;
     } else if (watchPartyLink && !watchPartyNotificationsRequested && typeof WatchPartyAPI !== 'undefined') {
@@ -224,17 +253,22 @@ function updateNavUser() {
 
 function ensurePageAccess() {
     const page = window.location.pathname.split('/').pop() || 'index.html';
-    const publicPages = ['index.html', 'login.html', 'register.html', 'admin-login.html', 'admin-register.html'];
+    const publicPages = ['index.html', 'login.html', 'register.html', 'admin-login.html', 'admin-register.html',
+        'theatre-registration.html', 'theatre-admin.html'];
     if (publicPages.includes(page)) return true;
 
     const user = getLoggedInUser();
+    if (['admin.html', 'super-admin.html'].includes(page)) {
+        if (!user || !sessionStorage.getItem('tixify_portal_token')
+                || !['ADMIN', 'SUPER_ADMIN'].includes(String(user.role || '').toUpperCase())) {
+            window.location.replace(getPagePath('pages/admin-login.html'));
+            return false;
+        }
+        return true;
+    }
     if (!user) {
         const returnTo = '../pages/' + page + window.location.search;
         window.location.replace(getPagePath('pages/login.html') + '?returnTo=' + encodeURIComponent(returnTo));
-        return false;
-    }
-    if (page === 'admin.html' && String(user.role || '').toUpperCase() !== 'ADMIN') {
-        window.location.replace(getPagePath('pages/admin-login.html'));
         return false;
     }
     return true;
@@ -264,7 +298,7 @@ function showEmpty(containerId, message = 'No data found') {
     state.className = 'empty-state';
     const icon = document.createElement('div');
     icon.className = 'icon';
-    icon.textContent = '🎬';
+    icon.textContent = 'Tixify';
     const text = document.createElement('p');
     text.textContent = message;
     state.append(icon, text);

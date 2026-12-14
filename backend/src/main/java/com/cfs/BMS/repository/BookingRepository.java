@@ -7,11 +7,18 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.time.LocalDateTime;
+import com.cfs.BMS.enums.PaymentStatus;
 
 public interface BookingRepository extends JpaRepository<Booking, Long> {
 
     List<Booking> findByUserId(Long userId);
     List<Booking> findByShowId(Long showId);
+    List<Booking> findByShow_Screen_Theater_IdOrderByBookedAtDesc(Long theaterId);
+    long countByShow_Screen_Theater_Id(Long theaterId);
+    @Query("select coalesce(sum(b.totalPrice), 0) from Booking b where b.show.screen.theater.id = :theaterId and b.paymentStatus = :status")
+    Double sumRevenueByTheaterIdAndPaymentStatus(@Param("theaterId") Long theaterId,
+                                                 @Param("status") PaymentStatus status);
+    boolean existsByShowId(Long showId);
 
     @Query("SELECT s.id FROM Booking b JOIN b.seats s WHERE b.show.id = :showId AND b.status = 'CONFIRMED'")
     List<Long> findBookedSeatIdsByShowId(@Param("showId") Long showId);

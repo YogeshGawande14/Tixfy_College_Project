@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f4f7fb">
+    <title>Theatre Partner Portal - Tixify</title>
+    <link rel="stylesheet" href="../css/style.css?v=layout-motion-20261214">
+</head>
+<body class="portal-page" data-portal-page="theatre-admin">
+    <nav class="navbar">
+        <a href="../index.html" class="logo"><svg class="logo-mark" viewBox="0 0 34 34" aria-hidden="true"><rect x="1" y="1" width="32" height="32" rx="9" fill="#1d4ed8"/><path d="M8 8.5h18v17H8z" fill="white"/><path d="m15 12.5 7 4.5-7 4.5z" fill="#1d4ed8"/></svg><span class="logo-wordmark"><span class="logo-tix">Tix</span><span class="logo-ify">ify</span></span></a>
+        <div class="nav-links"><a href="../index.html">Home</a><a href="theatre-registration.html" target="_blank" rel="noopener">Register theatre</a></div>
+        <div class="nav-user" id="nav-user"></div>
+    </nav>
+    <main class="portal-shell">
+        <section class="portal-split" id="theatre-manager-login-view">
+            <aside class="portal-story"><p class="eyebrow" style="color:#bfdbfe">THEATRE PARTNER PORTAL</p><h1>Your theatre. Your show schedule.</h1><p>Sign in with the manager account created during theatre registration. Access is enabled after Tixify approves the theatre.</p><ul class="portal-story-list"><li>Manage your screens and seat layouts</li><li>Set show times and ticket prices</li><li>Review bookings and occupancy</li></ul></aside>
+            <section class="portal-form-panel"><p class="eyebrow">MANAGER SIGN IN</p><h2>Welcome back</h2><p>Use your dedicated theatre manager credentials.</p>
+                <form id="theatre-manager-login-form" class="portal-form">
+                    <div class="form-group"><label for="theatre-manager-email">Email</label><input id="theatre-manager-email" type="email" autocomplete="username" required></div>
+                    <div class="form-group"><label for="theatre-manager-password">Password</label><input id="theatre-manager-password" type="password" autocomplete="current-password" required></div>
+                    <p class="portal-form-error" id="theatre-manager-login-error" aria-live="polite"></p>
+                    <button class="btn btn-primary btn-block" id="theatre-manager-login-submit" type="submit">Sign in to theatre portal</button>
+                </form>
+            </section>
+        </section>
+        <section id="theatre-manager-dashboard" class="portal-hidden" hidden>
+            <header class="portal-dashboard-head"><div><p class="eyebrow">THEATRE MANAGER</p><h1 id="theatre-manager-title">Your theatre</h1><p id="theatre-manager-city"></p></div><span class="portal-status active" id="theatre-manager-status">ACTIVE</span></header>
+            <div class="portal-stat-grid" id="theatre-manager-stats"></div>
+            <div class="portal-tabs" role="tablist" aria-label="Theatre management sections">
+                <button class="portal-tab" type="button" role="tab" aria-selected="true" data-manager-tab="shows">Showtimes</button>
+                <button class="portal-tab" type="button" role="tab" aria-selected="false" data-manager-tab="screens">Screens</button>
+                <button class="portal-tab" type="button" role="tab" aria-selected="false" data-manager-tab="bookings">Bookings</button>
+            </div>
+            <section class="portal-panel" data-manager-panel="shows">
+                <div class="portal-panel-heading"><h2>Manage showtimes</h2><span class="portal-form-hint">Show prices are set here and validated on the server.</span></div>
+                <form id="theatre-show-form" class="portal-form">
+                    <input id="theatre-show-id" type="hidden">
+                    <div class="portal-form-grid">
+                        <div class="form-group"><label for="theatre-show-movie">Movie</label><select id="theatre-show-movie" required></select></div>
+                        <div class="form-group"><label for="theatre-show-screen">Screen</label><select id="theatre-show-screen" required></select></div>
+                        <div class="form-group"><label for="theatre-show-date">Date</label><input id="theatre-show-date" type="date" required></div>
+                        <div class="form-group"><label for="theatre-show-price">Ticket price (INR)</label><input id="theatre-show-price" type="number" min="1" step="0.01" required></div>
+                        <div class="form-group"><label for="theatre-show-start">Start time</label><input id="theatre-show-start" type="time" required></div>
+                        <div class="form-group"><label for="theatre-show-end">End time</label><input id="theatre-show-end" type="time"></div>
+                    </div>
+                    <p class="portal-form-error" id="theatre-show-error" aria-live="polite"></p>
+                    <div style="display:flex;gap:.6rem;flex-wrap:wrap"><button class="btn btn-primary" id="theatre-show-save" type="submit">Add show</button><button class="btn btn-outline" id="theatre-show-cancel-edit" type="button" hidden>Cancel edit</button></div>
+                </form>
+                <div class="portal-list" id="theatre-shows-list" style="margin-top:1rem"></div>
+            </section>
+            <section class="portal-panel" data-manager-panel="screens" hidden>
+                <div class="portal-panel-heading"><h2>Your screens</h2><span class="portal-form-hint" id="theatre-screen-capacity"></span></div>
+                <form id="theatre-screen-form" class="portal-form">
+                    <input id="theatre-screen-id" type="hidden">
+                    <div class="portal-form-grid"><div class="form-group"><label for="theatre-screen-name">Screen name</label><input id="theatre-screen-name" required maxlength="80"></div><div class="form-group"><label for="theatre-screen-seats">Seat count</label><input id="theatre-screen-seats" type="number" min="1" max="400" required></div></div>
+                    <p class="portal-form-hint">A standard numbered seat grid will be created automatically for the new screen.</p>
+                    <p class="portal-form-error" id="theatre-screen-error" aria-live="polite"></p>
+                    <div style="display:flex;gap:.6rem;flex-wrap:wrap"><button class="btn btn-primary" id="theatre-screen-save" type="submit">Add screen</button><button class="btn btn-outline" id="theatre-screen-cancel-edit" type="button" hidden>Cancel edit</button></div>
+                </form>
+                <div class="portal-list" id="theatre-screens-list" style="margin-top:1rem"></div>
+            </section>
+            <section class="portal-panel" data-manager-panel="bookings" hidden>
+                <div class="portal-panel-heading"><h2>Customer bookings</h2></div>
+                <div class="portal-table-wrap"><table class="portal-table"><thead><tr><th>Customer</th><th>Movie / show</th><th>Seats</th><th>Payment</th><th>Total</th></tr></thead><tbody id="theatre-bookings-list"></tbody></table></div>
+                <div class="portal-empty" id="theatre-bookings-empty" hidden>No bookings for this theatre yet.</div>
+            </section>
+        </section>
+    </main>
+    <script src="../js/api.js?v=theatre-portals-20261213"></script>
+    <script src="../js/utils.js?v=auth-nav-20261213"></script>
+    <script src="../js/theatre-portals.js?v=theatre-portals-20261213"></script>
+</body>
+</html>

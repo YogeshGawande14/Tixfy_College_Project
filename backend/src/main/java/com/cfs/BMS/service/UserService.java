@@ -6,7 +6,9 @@ import com.cfs.BMS.entity.User;
 import com.cfs.BMS.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Locale;
@@ -36,7 +38,8 @@ public class UserService {
     }
 
     public boolean isAdminSetupAvailable() {
-        return !userRepository.existsByRoleIgnoreCase("ADMIN");
+        return !userRepository.existsByRoleIgnoreCase("ADMIN")
+                && !userRepository.existsByRoleIgnoreCase("SUPER_ADMIN");
     }
 
     public synchronized User registerFirstAdmin(UserRequest request) {
@@ -53,7 +56,7 @@ public class UserService {
                 throw new RuntimeException("The existing account password is incorrect.");
             }
             account.setPassword(encodeIfNeeded(account.getPassword()));
-            account.setRole("ADMIN");
+            account.setRole("SUPER_ADMIN");
             if (request.getPhone() != null && !request.getPhone().isBlank()) {
                 account.setPhone(request.getPhone().trim());
             }
@@ -65,9 +68,30 @@ public class UserService {
                 .email(email)
                 .password(passwordEncoder.encode(request.getPassword()))
                 .phone(trimToNull(request.getPhone()))
-                .role("ADMIN")
+                .role("SUPER_ADMIN")
                 .build();
         return userRepository.save(admin);
+    }
+
+    public User registerTheatreManager(String name, String email, String phone, String password) {
+        if (name == null || name.isBlank() || email == null || email.isBlank()
+                || password == null || password.length() < 8) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Manager name, email, and a password of at least 8 characters are required.");
+        }
+        String normalizedEmail = normalizeEmail(email);
+        if (userRepository.existsByEmail(normalizedEmail)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "An account with this email already exists.");
+        }
+        String normalizedPhone = IndianPhoneNumber.normalize(phone);
+        User manager = User.builder()
+                .name(name.trim())
+                .email(normalizedEmail)
+                .phone(normalizedPhone)
+                .password(passwordEncoder.encode(password))
+                .role("THEATRE_ADMIN")
+                .build();
+        return userRepository.save(manager);
     }
 
     public User login(LoginRequest request) {
