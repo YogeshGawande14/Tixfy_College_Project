@@ -10,6 +10,9 @@ import com.cfs.BMS.dto.PasswordResetResponse;
 import com.cfs.BMS.entity.User;
 import com.cfs.BMS.service.PasswordResetService;
 import com.cfs.BMS.service.UserService;
+import com.cfs.BMS.service.PortalSessionService;
+import com.cfs.BMS.config.PortalAuthInterceptor;
+import com.cfs.BMS.security.PortalPrincipal;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -23,6 +26,7 @@ public class UserController {
 
     private final UserService userService;
     private final PasswordResetService passwordResetService;
+    private final PortalSessionService portalSessionService;
 
 
     @PostMapping("/register")
@@ -42,9 +46,15 @@ public class UserController {
     }
 
     @PostMapping("/login")
-    private ResponseEntity<User> login(@RequestBody LoginRequest request)
+    private ResponseEntity<com.cfs.BMS.dto.PortalLoginResponse> login(@RequestBody LoginRequest request)
     {
-        return  ResponseEntity.ok(userService.login(request));
+        User user = userService.login(request);
+        if (!"USER".equals(PortalSessionService.normalizeRole(user.getRole()))) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN,
+                    "Staff accounts must use their staff portal sign-in.");
+        }
+        return ResponseEntity.ok(portalSessionService.create(user));
     }
 
     @PostMapping("/forgot-password")
@@ -70,8 +80,12 @@ public class UserController {
     }
 
     @GetMapping("/{id}")
-    private ResponseEntity<User> getUserById(@PathVariable Long id)
+    private ResponseEntity<User> getUserById(@PathVariable Long id,
+            @RequestAttribute(PortalAuthInterceptor.PRINCIPAL_ATTRIBUTE) PortalPrincipal principal)
     {
+        if (!id.equals(principal.userId()) && !"SUPER_ADMIN".equals(principal.role()))
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN, "You can only view your own account.");
         return  ResponseEntity.ok(userService.getUserById(id));
     }
 }

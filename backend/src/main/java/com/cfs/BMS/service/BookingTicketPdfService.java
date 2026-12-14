@@ -38,7 +38,7 @@ public class BookingTicketPdfService {
         String seats = booking.getSeats().stream().map(seat -> seat.getSeatNumber()).collect(Collectors.joining(", "));
         String city = show.getScreen().getTheater().getCity() == null
                 ? "" : show.getScreen().getTheater().getCity().getName();
-        String qrPayload = "{\"app\":\"Tixify\",\"booking\":\"" + bookingCode + "\"}";
+        String qrPayload = "{\"app\":\"Tixify\",\"token\":\"" + booking.getTicketToken() + "\"}";
 
         BitMatrix qrMatrix = new QRCodeWriter().encode(
                 qrPayload,
@@ -85,7 +85,7 @@ public class BookingTicketPdfService {
                 text(content, BOLD, 16, new Color(0, 229, 255), 36, 169,
                         "INR " + String.format("%.2f", booking.getTotalPrice()));
                 text(content, REGULAR, 8, new Color(153, 156, 169), 36, 112,
-                        "Show this QR code at the cinema entrance.");
+                        "Single entry only. Show this QR code at the cinema entrance.");
 
                 content.setNonStrokingColor(Color.WHITE);
                 content.addRect(267, 111, 112, 112);

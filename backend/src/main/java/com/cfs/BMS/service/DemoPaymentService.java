@@ -34,7 +34,6 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class DemoPaymentService {
     private static final Logger log = LoggerFactory.getLogger(DemoPaymentService.class);
-    private static final int HOLD_MINUTES = 10;
     private static final int MAX_SEATS = 10;
 
     private final BookingRepository bookingRepository;
@@ -42,6 +41,7 @@ public class DemoPaymentService {
     private final SeatRepository seatRepository;
     private final UserService userService;
     private final ShowService showService;
+    private final SeatLayoutPolicyService seatLayoutPolicyService;
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public DemoPaymentSessionResponse create(DemoPaymentCreateRequest request) {
@@ -62,17 +62,23 @@ public class DemoPaymentService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Selected seats must belong to this show's screen.");
         }
+        int holdSeconds = seatLayoutPolicyService.holdTimeoutSeconds(show.getScreen());
         List<Long> occupied = bookingRepository.findOccupiedSeatIdsByShowId(show.getId(),
-                LocalDateTime.now().minusMinutes(HOLD_MINUTES));
+                LocalDateTime.now().minusSeconds(holdSeconds));
         if (seatIds.stream().anyMatch(occupied::contains)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "One or more seats are unavailable now. Refresh the seat map.");
         }
+        var blocked = seatLayoutPolicyService.blockedSeatCodes(show.getScreen());
+        if (seats.stream().anyMatch(seat -> blocked.contains(seat.getSeatNumber().toUpperCase(java.util.Locale.ROOT))))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "One or more selected seats are blocked by the theatre.");
+        seatLayoutPolicyService.validateNoSingleSeatGap(show.getScreen(), seatRepository.findByScreenId(show.getScreen().getId()),
+                seats, seatRepository.findAllById(occupied));
         if (show.getTicketPrice() == null || show.getTicketPrice() <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This show has no valid ticket price.");
         }
 
-        BigDecimal total = BigDecimal.valueOf(show.getTicketPrice()).multiply(BigDecimal.valueOf(seats.size()));
+        BigDecimal total = seatLayoutPolicyService.validateAndPrice(show.getScreen(), seats, show.getTicketPrice());
         long amountPaise;
         try {
             amountPaise = total.movePointRight(2).longValueExact();
@@ -108,7 +114,7 @@ public class DemoPaymentService {
     }
 
     @Transactional
-    public DemoPaymentCompleteResponse complete(DemoPaymentCompleteRequest request) {
+    public DemoPaymentCompleteResponse complete(DemoPaymentCompleteRequest request, Long userId) {
         if (request == null || request.bookingId() == null || blank(request.paymentReference())
                 || blank(request.outcome())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Demo payment reference is required.");
@@ -124,7 +130,10 @@ public class DemoPaymentService {
             }
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This demo payment session has already finished.");
         }
-        if (attempt.getCreatedAt().isBefore(LocalDateTime.now().minusMinutes(HOLD_MINUTES))) {
+        Booking holdBooking = bookingRepository.findById(attempt.getBookingId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking was not found."));
+        if (attempt.getCreatedAt().isBefore(LocalDateTime.now().minusSeconds(
+                seatLayoutPolicyService.holdTimeoutSeconds(holdBooking.getShow().getScreen())))) {
             attempt.setStatus(DemoPaymentStatus.CANCELLED);
             attemptRepository.save(attempt);
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Demo session expired. Select the seats again.");
@@ -133,7 +142,7 @@ public class DemoPaymentService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a valid demo outcome.");
         }
 
-        Booking booking = bookingRepository.findById(attempt.getBookingId())
+        Booking booking = bookingRepository.findByIdAndUserId(attempt.getBookingId(), userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking was not found."));
         if (booking.getStatus() != BookingStatus.PENDING) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This booking is no longer pending.");
@@ -143,6 +152,7 @@ public class DemoPaymentService {
         if (outcome == DemoPaymentStatus.SUCCESS) {
             booking.setPaymentStatus(PaymentStatus.PAID);
             booking.setStatus(BookingStatus.CONFIRMED);
+            if (booking.getTicketToken() == null) booking.setTicketToken(BookingService.newTicketToken());
         } else {
             booking.setPaymentStatus(PaymentStatus.FAILED);
             booking.setStatus(BookingStatus.CANCELLED);

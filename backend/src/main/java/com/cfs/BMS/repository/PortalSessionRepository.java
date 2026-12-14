@@ -9,4 +9,5 @@ import java.util.Optional;
 public interface PortalSessionRepository extends JpaRepository<PortalSession, Long> {
     Optional<PortalSession> findByTokenHashAndExpiresAtAfter(String tokenHash, LocalDateTime now);
     void deleteByTokenHash(String tokenHash);
+    void deleteByUserId(Long userId);
 }

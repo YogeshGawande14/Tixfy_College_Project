@@ -20,16 +20,20 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Set;
+import java.security.SecureRandom;
+import java.util.Base64;
 
 @Service
 @RequiredArgsConstructor
 public class BookingService {
+    private static final SecureRandom TOKEN_RANDOM = new SecureRandom();
 
     private final BookingRepository bookingRepository;
     private final SeatRepository seatRepository;
     private final UserService userService;
     private final ShowService showService;
     private final ObjectProvider<BookingConfirmationEmailService> emailServiceProvider;
+    private final SeatLayoutPolicyService seatLayoutPolicyService;
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public BookingCreatedResponse createBooking(BookingRequest request) {
@@ -44,6 +48,13 @@ public class BookingService {
     }
 
     @Transactional(readOnly = true)
+    public Booking getBookingByIdForUser(Long bookingId, Long userId) {
+        Booking booking = getBookingById(bookingId);
+        requireOwner(booking, userId);
+        return booking;
+    }
+
+    @Transactional
     public BookingReceiptResponse getReceipt(Long bookingId, Long userId) {
         Booking booking = getBookingById(bookingId);
         if (booking.getUser() == null || !booking.getUser().getId().equals(userId)) {
@@ -51,6 +62,11 @@ public class BookingService {
         }
 
         Show show = booking.getShow();
+        if (booking.getStatus() == BookingStatus.CONFIRMED && booking.getPaymentStatus() == PaymentStatus.PAID
+                && booking.getTicketToken() == null) {
+            booking.setTicketToken(newTicketToken());
+            bookingRepository.save(booking);
+        }
         Screen screen = show.getScreen();
         Theater theater = screen.getTheater();
         return new BookingReceiptResponse(
@@ -67,8 +83,14 @@ public class BookingService {
                 booking.getSeats().stream().map(Seat::getSeatNumber).toList(),
                 booking.getTotalPrice(),
                 booking.getStatus() == null ? "CONFIRMED" : booking.getStatus().name(),
-                booking.getBookedAt()
+                booking.getBookedAt(), booking.getTicketToken(), booking.getTicketUsedAt()
         );
+    }
+
+    public static String newTicketToken() {
+        byte[] token = new byte[32];
+        TOKEN_RANDOM.nextBytes(token);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(token);
     }
 
     @Transactional
@@ -85,13 +107,34 @@ public class BookingService {
         }
 
         BookingConfirmationEmailService emailService = emailServiceProvider.getIfAvailable();
-        boolean emailSent = emailService != null && emailService.sendConfirmation(booking, customMessage);
-        return new BookingEmailResponse(emailSent);
+        if (emailService == null) {
+            return new BookingEmailResponse(false, "Email delivery is disabled. Enable it in the backend configuration and restart the application.");
+        }
+        if (!emailService.isConfigured()) {
+            return new BookingEmailResponse(false,
+                    "Email credentials are missing. Set MAIL_USERNAME and MAIL_PASSWORD in the IntelliJ backend run configuration, then restart the backend.");
+        }
+        boolean emailSent = emailService.sendConfirmation(booking, customMessage);
+        return new BookingEmailResponse(emailSent, emailSent ? "Ticket email sent." :
+                "The mail server rejected the send request. Check the Gmail App Password, sender address, and network connection.");
     }
 
     public List<Booking> getBookingByUser(Long userId)
     {
         return bookingRepository.findByUserId(userId);
+    }
+
+    @Transactional
+    public Booking cancelBookingForUser(Long bookingId, Long userId) {
+        Booking booking = getBookingById(bookingId);
+        requireOwner(booking, userId);
+        return cancelbooking(bookingId);
+    }
+
+    private void requireOwner(Booking booking, Long userId) {
+        if (booking.getUser() == null || userId == null || !booking.getUser().getId().equals(userId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found");
+        }
     }
 
     @Transactional
@@ -104,7 +147,7 @@ public class BookingService {
         }
         if (booking.getPaymentStatus() == PaymentStatus.PENDING) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "A payment is pending for this booking. The seat hold expires after 10 minutes.");
+                    "A payment is pending for this booking. Its configured seat hold must expire first.");
         }
         booking.setStatus(BookingStatus.CANCELLED);
         return bookingRepository.save(booking);
@@ -115,9 +158,12 @@ public class BookingService {
         Show show=showService.getShowById(showId);
         List<Seat> allSeats=seatRepository.findByScreenId(show.getScreen().getId());
         List<Long> bookingSeatIds=bookingRepository.findOccupiedSeatIdsByShowId(
-                showId, java.time.LocalDateTime.now().minusMinutes(10));
+                showId, java.time.LocalDateTime.now().minusSeconds(
+                        seatLayoutPolicyService.holdTimeoutSeconds(show.getScreen())));
+        Set<String> blocked = seatLayoutPolicyService.blockedSeatCodes(show.getScreen());
         return allSeats.stream()
-                .filter(seat -> !bookingSeatIds.contains(seat.getId()))
+                .filter(seat -> !bookingSeatIds.contains(seat.getId())
+                        && !blocked.contains(seat.getSeatNumber().toUpperCase(java.util.Locale.ROOT)))
                 .toList();
     }
 }

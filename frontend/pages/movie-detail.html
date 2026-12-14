@@ -37,18 +37,20 @@
 
     <!-- SEAT SELECTION MODAL -->
     <div class="modal-overlay" id="seat-modal">
-        <div class="modal" style="max-width:650px;">
+        <div class="modal seat-selection-modal" style="max-width:980px;">
             <button class="modal-close" onclick="closeModal('seat-modal')">&times;</button>
             <h2 id="seat-modal-title">Select Seats</h2>
             <p id="seat-crowd-status" class="crowd-badge crowd-loading" aria-live="polite">Checking live crowd…</p>
-            <div class="screen-label" style="text-align:center;">SCREEN</div>
-            <div style="display:flex; justify-content:center;"><div class="screen-indicator"></div></div>
+            <div class="seat-layout-heading"><span>Choose your seats</span><span id="seat-layout-note">Select seats to see your total</span></div>
+            <p id="seat-hold-status" class="seat-hold-status" role="status" aria-live="polite" hidden></p>
             <div class="seat-map" id="seat-map"></div>
             <p id="group-seat-hint" class="payment-message" role="status" hidden></p>
             <div class="seat-legend">
-                <div class="seat-legend-item"><div class="seat-legend-box" style="background:var(--bg-light);border:2px solid rgba(255,255,255,0.15);"></div> Available</div>
-                <div class="seat-legend-item"><div class="seat-legend-box" style="background:var(--primary);"></div> Selected</div>
-                <div class="seat-legend-item"><div class="seat-legend-box" style="background:rgba(255,255,255,0.05);"></div> Booked</div>
+                <div id="seat-tier-legend" class="seat-tier-legend"></div>
+                <div class="seat-legend-item"><div class="seat-legend-box state-available"></div> Available</div>
+                <div class="seat-legend-item"><div class="seat-legend-box state-selected"></div> Selected</div>
+                <div class="seat-legend-item"><div class="seat-legend-box state-booked"></div> Booked</div>
+                <div class="seat-legend-item"><div class="seat-legend-box state-blocked"></div> Unavailable</div>
                 <div class="seat-legend-item" id="friend-seat-legend" hidden><div class="seat-legend-box" style="background:rgba(38,205,222,0.22);border:2px solid #35d5df;"></div> Friend preference</div>
             </div>
             <div class="booking-summary" id="booking-summary" style="margin-top:1.5rem; display:none;">
@@ -106,6 +108,9 @@
         let pendingPaymentSelection = '';
         let demoPaymentSession = null;
         let friendSeatOwners = new Map();
+        let seatLayoutConfig = null;
+        let seatById = new Map();
+        let seatHoldTimer = null;
         let openedRequestedShow = false;
 
         async function loadMovie() {
@@ -284,6 +289,9 @@
             }
             currentShow = show;
             selectedSeatIds = [];
+            seatLayoutConfig = null;
+            seatById = new Map();
+            friendSeatOwners = new Map();
             document.getElementById('seat-modal-title').textContent = `${show.screen?.name || 'Screen'} — ${show.showDate} ${show.startTime}`;
             openModal('seat-modal');
             stopCrowdRefresh();
@@ -320,6 +328,10 @@
                     }
                 }
 
+                seatLayoutConfig = parseSeatLayout(show.screen?.seatLayoutJson);
+                seatById = new Map(allSeats.map(seat => [seat.id, seat]));
+                const configuredBlockedCodes = new Set((seatLayoutConfig?.blockedSeats || []).map(code => String(code).toUpperCase()));
+
                 // Group seats by row
                 const rows = {};
                 allSeats.forEach(seat => {
@@ -331,22 +343,36 @@
                 const mapEl = document.getElementById('seat-map');
                 mapEl.innerHTML = '';
 
+                const tierForRow = new Map();
+                (seatLayoutConfig?.tiers || []).forEach(tier => (tier.rows || []).forEach(row => tierForRow.set(String(row).toUpperCase(), tier)));
+                renderSeatTierLegend(seatLayoutConfig);
                 Object.keys(rows).sort().forEach(row => {
                     const rowDiv = document.createElement('div');
                     rowDiv.className = 'seat-row';
-                    rowDiv.innerHTML = `<div class="seat-row-label">${row}</div>`;
+                    rowDiv.dataset.tier = tierForRow.get(row.toUpperCase())?.tierId || '';
+                    const rowLabel = document.createElement('span');
+                    rowLabel.className = 'seat-row-label';
+                    rowLabel.textContent = row;
+                    rowDiv.append(rowLabel);
 
                     rows[row].sort((a, b) => (a.col || 0) - (b.col || 0)).forEach(seat => {
                         const isAvailable = availableIds.includes(seat.id);
-                        const seatDiv = document.createElement('div');
-                        let typeClass = '';
-                        if (seat.seatType === 'VIP') typeClass = ' vip';
-                        else if (seat.seatType === 'PREMIUM') typeClass = ' premium';
+                        const seatDiv = document.createElement('button');
+                        seatDiv.type = 'button';
+                        const tier = tierForRow.get(row.toUpperCase());
                         const seatCode = String(seat.seatNumber || (row + (seat.col || ''))).toUpperCase();
                         const seatOwners = friendSeatOwners.get(seatCode) || [];
-                        seatDiv.className = 'seat ' + (isAvailable ? 'available' : 'booked') + typeClass + (seatOwners.length ? ' friend-seat' : '');
+                        const isBlocked = configuredBlockedCodes.has(seatCode);
+                        seatDiv.className = 'seat ' + (isBlocked ? 'blocked' : isAvailable ? 'available' : 'booked') + (seatOwners.length ? ' friend-seat' : '');
                         seatDiv.textContent = seat.col || seat.seatNumber;
                         seatDiv.dataset.id = seat.id;
+                        seatDiv.dataset.code = seatCode;
+                        seatDiv.dataset.tier = tier?.tierId || '';
+                        if (tier?.color && /^#[0-9a-f]{6}$/i.test(tier.color)) seatDiv.style.setProperty('--seat-tier-color', tier.color);
+                        seatDiv.setAttribute('aria-label', `${seatCode}, ${isBlocked ? 'unavailable' : isAvailable ? 'available' : 'booked'}${tier ? `, ${tier.name}` : ''}`);
+                        seatDiv.disabled = !isAvailable || isBlocked;
+                        if (seat.col === Number(tier?.aisleAfterColumn)) seatDiv.classList.add('aisle-after');
+                        if ((tier?.aislesAfterColumns || []).map(Number).includes(Number(seat.col))) seatDiv.classList.add('aisle-after');
                         if (seatOwners.length) seatDiv.title = 'Friend preference: ' + seatOwners.join(', ') + ' (not reserved)';
 
                         if (isAvailable) {
@@ -354,13 +380,61 @@
                         }
                         rowDiv.appendChild(seatDiv);
                     });
+                    const rightLabel = rowLabel.cloneNode(true);
+                    rowDiv.append(rightLabel);
                     mapEl.appendChild(rowDiv);
                 });
+
+                mapEl.classList.toggle('has-configured-tiers', Boolean(seatLayoutConfig?.tiers?.length));
+                document.getElementById('seat-layout-note').textContent = `${allSeats.length} seats · ${seatLayoutConfig?.bookingRules?.maxSeatsPerBooking || 10} max per booking`;
 
                 updateSummary();
             } catch (e) {
                 document.getElementById('seat-map').innerHTML = '<div class="empty-state"><p>Could not load seats</p></div>';
             }
+        }
+
+        function parseSeatLayout(raw) {
+            if (!raw) return null;
+            try {
+                const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
+                return value && Array.isArray(value.tiers) ? value : null;
+            } catch (error) { return null; }
+        }
+
+        function renderSeatTierLegend(layout) {
+            const target = document.getElementById('seat-tier-legend');
+            target.replaceChildren();
+            (layout?.tiers || []).forEach(tier => {
+                const item = document.createElement('div');
+                item.className = 'seat-legend-item';
+                const swatch = document.createElement('span');
+                swatch.className = 'seat-legend-box tier-swatch';
+                if (/^#[0-9a-f]{6}$/i.test(tier.color || '')) swatch.style.backgroundColor = tier.color;
+                item.append(swatch, document.createTextNode(`${tier.name} · ₹${Number(tier.price).toFixed(0)}`));
+                target.append(item);
+            });
+        }
+
+        function startSeatHoldCountdown() {
+            const status = document.getElementById('seat-hold-status');
+            const seconds = Math.max(60, Math.min(1800, Number(seatLayoutConfig?.bookingRules?.seatHoldTimeoutSeconds) || 600));
+            const expiresAt = Date.now() + seconds * 1000;
+            status.hidden = false;
+            clearInterval(seatHoldTimer);
+            const tick = () => {
+                const remaining = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
+                if (!remaining) {
+                    clearInterval(seatHoldTimer);
+                    status.textContent = 'Your seat hold expired. Close checkout and select seats again.';
+                    document.getElementById('confirm-btn').disabled = true;
+                    document.getElementById('demo-pay-btn').disabled = true;
+                    return;
+                }
+                status.textContent = `Seats held for ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')} while you complete payment.`;
+            };
+            tick();
+            seatHoldTimer = setInterval(tick, 1000);
         }
 
         function toggleSeat(el, seat) {
@@ -370,11 +444,50 @@
                 el.classList.remove('selected');
                 el.classList.add('available');
             } else {
+                const rules = seatLayoutConfig?.bookingRules || {};
+                const max = Math.min(10, Number(rules.maxSeatsPerBooking) || 10);
+                if (selectedSeatIds.length >= max) {
+                    document.getElementById('payment-message').textContent = `You can select up to ${max} seats for this booking.`;
+                    return;
+                }
+                const selected = selectedSeatIds.map(id => seatById.get(id)).filter(Boolean);
+                const seatTier = tierForSeat(seat);
+                const selectedTiers = new Set(selected.map(item => tierForSeat(item)?.tierId || '__default'));
+                if (rules.allowCrossTierSelection === false && selectedTiers.size && !selectedTiers.has(seatTier?.tierId || '__default')) {
+                    document.getElementById('payment-message').textContent = 'Choose seats from one section at a time.';
+                    return;
+                }
+                const tierMax = Number(seatTier?.maxSeats);
+                if (seatTier && Number.isFinite(tierMax) && selected.filter(item => tierForSeat(item)?.tierId === seatTier.tierId).length >= tierMax) {
+                    document.getElementById('payment-message').textContent = `${seatTier.name} allows up to ${tierMax} seats in one booking.`;
+                    return;
+                }
+                if (seatLayoutConfig?.bookingRules?.preventSingleSeatGap && createsSingleSeatGap(seat)) {
+                    document.getElementById('payment-message').textContent = 'Choose adjacent seats without leaving a single empty seat.';
+                    return;
+                }
                 selectedSeatIds.push(seat.id);
                 el.classList.remove('available');
                 el.classList.add('selected');
             }
+            document.getElementById('payment-message').textContent = '';
             updateSummary();
+        }
+
+        function tierForSeat(seat) {
+            return (seatLayoutConfig?.tiers || []).find(tier => (tier.rows || []).some(row => String(row).toUpperCase() === String(seat.row).toUpperCase())) || null;
+        }
+
+        function createsSingleSeatGap(candidate) {
+            const rowSeats = [...seatById.values()].filter(item => item.row === candidate.row).sort((a, b) => a.col - b.col);
+            const occupied = new Set(rowSeats.filter(item => !availableSeats.some(open => open.id === item.id)).map(item => Number(item.col)));
+            selectedSeatIds.map(id => seatById.get(id)).filter(Boolean).forEach(item => occupied.add(Number(item.col)));
+            occupied.add(Number(candidate.col));
+            return rowSeats.some(item => {
+                const column = Number(item.col);
+                if (occupied.has(column) || !availableSeats.some(open => open.id === item.id)) return false;
+                return occupied.has(column - 1) && occupied.has(column + 1);
+            });
         }
 
         function updateSummary() {
@@ -383,6 +496,23 @@
             const confirmBtn = document.getElementById('confirm-btn');
             const demoPayBtn = document.getElementById('demo-pay-btn');
 
+            const rules = seatLayoutConfig?.bookingRules || {};
+            const minSeats = Math.max(1, Number(rules.minSeatsRequired) || 1);
+            const maxSeats = Math.min(10, Number(rules.maxSeatsPerBooking) || 10);
+            const selection = selectedSeatIds.map(id => seatById.get(id)).filter(Boolean);
+            const selectedTiers = new Map();
+            selection.forEach(seat => {
+                const tier = tierForSeat(seat);
+                const key = tier?.tierId || '__default';
+                selectedTiers.set(key, (selectedTiers.get(key) || 0) + 1);
+            });
+            const invalidTierCount = (seatLayoutConfig?.tiers || []).some(tier => {
+                const count = selectedTiers.get(tier.tierId) || 0;
+                return count > 0 && (count < (Number(tier.minSeats) || 1) || count > Math.min(maxSeats, Number(tier.maxSeats) || maxSeats));
+            });
+            const phone = document.getElementById('booking-phone').value.trim();
+            const validSelection = selection.length >= minSeats && selection.length <= maxSeats
+                && !invalidTierCount && (rules.allowCrossTierSelection !== false || selectedTiers.size <= 1);
             if (selectedSeatIds.length === 0) {
                 summaryDiv.style.display = 'none';
                 confirmBtn.disabled = true;
@@ -391,16 +521,23 @@
             }
 
             summaryDiv.style.display = 'block';
-            confirmBtn.disabled = false;
-            demoPayBtn.disabled = false;
-            const price = currentShow.ticketPrice || 0;
-            const total = selectedSeatIds.length * price;
+            const total = selection.reduce((sum, seat) => sum + Number(tierForSeat(seat)?.price ?? currentShow.ticketPrice ?? 0), 0);
+            const prices = new Set(selection.map(seat => Number(tierForSeat(seat)?.price ?? currentShow.ticketPrice ?? 0)));
+            const seatCodes = selection.map(seat => seat.seatNumber).sort().join(', ');
+            const validPhone = /^[6-9][0-9]{9}$/.test(phone);
+            confirmBtn.disabled = !validSelection || !validPhone;
+            demoPayBtn.disabled = !validSelection || !validPhone;
+            document.getElementById('seat-layout-note').textContent = validSelection
+                ? `${seatCodes} selected`
+                : selectedSeatIds.length < minSeats ? `Select at least ${minSeats} seat${minSeats === 1 ? '' : 's'}` : 'Adjust your selection to continue';
             contentDiv.innerHTML = `
-                <div class="summary-row"><span>Seats</span><span>${selectedSeatIds.length} selected</span></div>
-                <div class="summary-row"><span>Price per ticket</span><span>₹${price}</span></div>
+                <div class="summary-row"><span>Seats</span><span>${selectedSeatIds.length} selected · ${seatCodes}</span></div>
+                <div class="summary-row"><span>Ticket price${prices.size > 1 ? ' by section' : ''}</span><span>${[...prices].map(price => `₹${price}`).join(' / ')}</span></div>
                 <div class="summary-row"><span>Total Amount</span><span>₹${total}</span></div>
             `;
         }
+
+        document.getElementById('booking-phone').addEventListener('input', updateSummary);
 
         async function confirmBooking() {
             const user = getLoggedInUser();
@@ -430,6 +567,7 @@
                         phone
                     });
                     pendingPaymentSelection = selectionKey;
+                    startSeatHoldCountdown();
                 }
                 if (!pendingPaymentOrder?.orderId || !pendingPaymentOrder?.bookingId)
                     throw new Error('Could not start checkout. Please try again.');
@@ -466,7 +604,7 @@
                     },
                     modal: {
                         ondismiss: function () {
-                            paymentMessage.textContent = 'Checkout closed. Seats are held for up to 10 minutes; you can retry payment.';
+                            paymentMessage.textContent = 'Checkout closed. Your configured seat hold is still active; you can retry payment.';
                             confirmButton.disabled = false;
                             confirmButton.textContent = 'Retry Payment';
                         }
@@ -530,6 +668,7 @@
                     showId: currentShow.id,
                     selectedSeats: selectedSeatIds
                 });
+                startSeatHoldCountdown();
                 document.getElementById('demo-payment-amount').textContent =
                     `₹${(demoPaymentSession.amount / 100).toFixed(2)}`;
                 document.getElementById('demo-payment-reference').textContent = demoPaymentSession.paymentReference;

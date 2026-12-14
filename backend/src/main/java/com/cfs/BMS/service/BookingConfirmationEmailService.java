@@ -25,16 +25,30 @@ public class BookingConfirmationEmailService {
     private final JavaMailSender mailSender;
     private final BookingTicketPdfService ticketPdfService;
     private final String fromAddress;
+    private final String username;
+    private final String password;
 
     public BookingConfirmationEmailService(JavaMailSender mailSender,
                                            BookingTicketPdfService ticketPdfService,
-                                           @Value("${tixify.email.from:}") String fromAddress) {
+                                           @Value("${tixify.email.from:}") String fromAddress,
+                                           @Value("${spring.mail.username:}") String username,
+                                           @Value("${spring.mail.password:}") String password) {
         this.mailSender = mailSender;
         this.ticketPdfService = ticketPdfService;
         this.fromAddress = fromAddress;
+        this.username = username;
+        this.password = password;
+    }
+
+    public boolean isConfigured() {
+        return username != null && !username.isBlank() && password != null && !password.isBlank();
     }
 
     public boolean sendConfirmation(Booking booking, String customMessage) {
+        if (!isConfigured()) {
+            log.warn("Booking email not sent: MAIL_USERNAME or MAIL_PASSWORD is not configured.");
+            return false;
+        }
         try {
             Show show = booking.getShow();
             Screen screen = show.getScreen();
@@ -71,7 +85,8 @@ public class BookingConfirmationEmailService {
             mailSender.send(message);
             return true;
         } catch (Exception exception) {
-            log.warn("Could not send confirmation email for booking {}", booking.getId(), exception);
+            log.warn("Could not send confirmation email for booking {} ({}). Check SMTP settings and provider response.",
+                    booking.getId(), exception.getClass().getSimpleName());
             return false;
         }
     }

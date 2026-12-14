@@ -154,6 +154,7 @@
                     byId('theatre-screen-id').value = screen.id;
                     byId('theatre-screen-name').value = screen.name || '';
                     byId('theatre-screen-seats').value = screen.totalSeats || '';
+                    byId('theatre-screen-layout').value = screen.seatLayoutJson || '';
                     byId('theatre-screen-seats').readOnly = true;
                     byId('theatre-screen-save').textContent = 'Save screen name';
                     byId('theatre-screen-cancel-edit').hidden = false;
@@ -205,7 +206,13 @@
         byId('theatre-screen-form').addEventListener('submit', async (event) => {
             event.preventDefault();
             setError('theatre-screen-error');
-            const data = { name: byId('theatre-screen-name').value.trim(), totalSeats: Number(byId('theatre-screen-seats').value) };
+            const layoutText = byId('theatre-screen-layout').value.trim();
+            let seatLayoutJson = null;
+            if (layoutText) {
+                try { JSON.parse(layoutText); seatLayoutJson = layoutText; }
+                catch { setError('theatre-screen-error', 'Enter a valid JSON seat layout, or leave this field empty.'); return; }
+            }
+            const data = { name: byId('theatre-screen-name').value.trim(), totalSeats: Number(byId('theatre-screen-seats').value), seatLayoutJson };
             try {
                 const id = byId('theatre-screen-id').value;
                 if (id) await PortalAPI.updateScreen(id, data); else await PortalAPI.addScreen(data);

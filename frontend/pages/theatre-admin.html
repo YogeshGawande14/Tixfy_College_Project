@@ -55,7 +55,8 @@
                 <form id="theatre-screen-form" class="portal-form">
                     <input id="theatre-screen-id" type="hidden">
                     <div class="portal-form-grid"><div class="form-group"><label for="theatre-screen-name">Screen name</label><input id="theatre-screen-name" required maxlength="80"></div><div class="form-group"><label for="theatre-screen-seats">Seat count</label><input id="theatre-screen-seats" type="number" min="1" max="400" required></div></div>
-                    <p class="portal-form-hint">A standard numbered seat grid will be created automatically for the new screen.</p>
+                    <div class="form-group"><label for="theatre-screen-layout">Custom seat layout (optional)</label><textarea id="theatre-screen-layout" rows="10" placeholder='{"tiers":[{"tierId":"section-a","name":"Section A","price":180,"color":"#2563eb","rows":["A","B"],"seatsPerRow":10,"minSeats":1,"maxSeats":10}],"bookingRules":{"maxSeatsPerBooking":10,"minSeatsRequired":1,"allowCrossTierSelection":true,"preventSingleSeatGap":true,"seatHoldTimeoutSeconds":600},"blockedSeats":[]}'></textarea><small class="portal-form-hint">Set each section's rows, seats per row, price and color. Seat count must equal the layout total. Leave blank for the default 10-seat rows.</small></div>
+                    <p class="portal-form-hint">Layout rules are checked by the server when a customer starts checkout.</p>
                     <p class="portal-form-error" id="theatre-screen-error" aria-live="polite"></p>
                     <div style="display:flex;gap:.6rem;flex-wrap:wrap"><button class="btn btn-primary" id="theatre-screen-save" type="submit">Add screen</button><button class="btn btn-outline" id="theatre-screen-cancel-edit" type="button" hidden>Cancel edit</button></div>
                 </form>

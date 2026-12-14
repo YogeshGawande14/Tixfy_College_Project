@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#111318">
     <title>Your Tixify ticket</title>
     <link rel="stylesheet" href="../css/style.css?v=layout-motion-20261214">
-    <link rel="stylesheet" href="../css/receipt.css?v=tixify-light-refresh-20261213">
+    <link rel="stylesheet" href="../css/receipt.css?v=receipt-email-action-20261214">
 </head>
 <body class="receipt-page">
     <nav class="navbar">
@@ -31,15 +31,16 @@
             <div class="receipt-loading"><span class="receipt-spinner"></span><p>Preparing your ticket…</p></div>
         </div>
         <div class="receipt-actions" id="receipt-actions" hidden>
-            <div class="receipt-email-composer">
-                <label for="receipt-custom-message">Add a message <span>(optional)</span></label>
-                <textarea id="receipt-custom-message" maxlength="1000" rows="3" placeholder="Add a short note to your email…"></textarea>
-                <p>Your ticket PDF with the entry QR code will be attached.</p>
-            </div>
-            <button class="btn btn-primary" id="send-email-btn" type="button" onclick="sendBookingEmail()">Email me my ticket</button>
-            <button class="btn btn-primary" type="button" onclick="window.print()">Print / Save ticket</button>
-            <a class="btn btn-quiet" href="bookings.html">My bookings</a>
-            <a class="btn btn-quiet" href="../index.html">Back to Tixify</a>
+            <button class="receipt-action-button receipt-email-button" id="send-email-btn" type="button" aria-label="Email my ticket" title="Email my ticket" onclick="sendBookingEmail()">
+                <svg class="receipt-email-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg>
+                <span id="send-email-label">Email ticket</span>
+            </button>
+            <button class="receipt-action-button" type="button" onclick="window.print()">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V4h10v4M7 17H5a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-2"/><path d="M7 14h10v6H7z"/><path d="M17 11h.01"/></svg>
+                <span>Print / Save</span>
+            </button>
+            <a class="receipt-secondary-link" href="bookings.html">My bookings</a>
+            <a class="receipt-secondary-link" href="../index.html">Back to Tixify</a>
         </div>
     </main>
 
@@ -100,14 +101,14 @@
                     <aside class="ticket-qr-panel">
                         <div class="ticket-qr-frame"><div id="receipt-qr" role="img" aria-label="Entry QR code for booking ${escapeHtml(code)}"></div></div>
                         <p class="ticket-scan-title">Scan at the entrance</p>
-                        <p class="ticket-scan-copy">This QR code contains your booking reference.</p>
+                        <p class="ticket-scan-copy">Secure single-use entry. The QR code can be scanned once.</p>
                     </aside>
                 </article>`;
 
             const qrTarget = document.getElementById('receipt-qr');
             if (window.QRCode) {
                 new QRCode(qrTarget, {
-                    text: JSON.stringify({ app: 'Tixify', booking: code }),
+                    text: JSON.stringify({ app: 'Tixify', token: receipt.ticketToken }),
                     width: 176,
                     height: 176,
                     colorDark: '#15171c',
@@ -125,21 +126,23 @@
             const user = getLoggedInUser();
             const button = document.getElementById('send-email-btn');
             button.disabled = true;
-            button.textContent = 'Sending email…';
+            const label = document.getElementById('send-email-label');
+            label.textContent = 'Sending…';
             try {
-                const customMessage = document.getElementById('receipt-custom-message').value.trim();
-                const result = await BookingAPI.sendConfirmationEmail(receiptId, user.id, customMessage);
+                const result = await BookingAPI.sendConfirmationEmail(receiptId);
                 emailStatus.hidden = false;
                 emailStatus.classList.toggle('is-sent', result.emailSent === true);
                 emailStatus.textContent = result.emailSent
                     ? `Confirmation email and ticket PDF sent to ${user.email}.`
-                    : 'Email could not be sent. Check that SMTP is enabled and the Gmail App Password is set in IntelliJ.';
-                button.textContent = result.emailSent ? 'Email sent' : 'Try email again';
+                    : (result.message || 'Email could not be sent. Check the backend email settings.');
+                button.classList.toggle('is-sent', result.emailSent === true);
+                label.textContent = result.emailSent ? 'Email sent' : 'Try again';
             } catch (error) {
                 emailStatus.hidden = false;
                 emailStatus.classList.remove('is-sent');
                 emailStatus.textContent = error.message || 'Could not send the email. Please try again.';
-                button.textContent = 'Try email again';
+                button.classList.remove('is-sent');
+                label.textContent = 'Try again';
             } finally {
                 button.disabled = false;
             }
@@ -157,7 +160,7 @@
             }
 
             try {
-                const receipt = await BookingAPI.getReceipt(receiptId, user.id);
+                const receipt = await BookingAPI.getReceipt(receiptId);
                 renderReceipt(receipt);
             } catch (error) {
                 document.getElementById('receipt-content').innerHTML = `<div class="receipt-error"><h2>We couldn’t load this ticket</h2><p>${escapeHtml(error.message)}</p><a class="btn btn-primary" href="bookings.html">Go to my bookings</a></div>`;

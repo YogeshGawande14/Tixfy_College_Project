@@ -19,6 +19,8 @@ public record BookingReceiptResponse(
         List<String> seatNumbers,
         Double totalPrice,
         String status,
-        LocalDateTime bookedAt
+        LocalDateTime bookedAt,
+        String ticketToken,
+        LocalDateTime ticketUsedAt
 ) {
 }

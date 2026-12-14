@@ -1,12 +1,15 @@
 // ===== API BASE URL =====
-const API = 'http://localhost:8081/api';
+const API_HOST = window.location.hostname || 'localhost';
+const API = window.TIXIFY_API_BASE || (window.location.port === '8081'
+    ? `${window.location.origin}/api`
+    : `${window.location.protocol === 'https:' ? 'https:' : 'http:'}//${API_HOST}:8081/api`);
 
 async function apiFetch(url, options) {
     try {
         const request = options || {};
         const headers = new Headers(request.headers || {});
-        const portalToken = sessionStorage.getItem('tixify_portal_token');
-        if (portalToken) headers.set('Authorization', `Bearer ${portalToken}`);
+        const token = sessionStorage.getItem('tixify_portal_token') || sessionStorage.getItem('tixify_customer_token');
+        if (token) headers.set('Authorization', `Bearer ${token}`);
         return await fetch(url, { ...request, headers });
     } catch (error) {
         throw new Error(`Cannot reach the Tixify API at ${API}. Make sure the Spring Boot app is running in IntelliJ and try again.`);
@@ -148,9 +151,9 @@ const ShowAPI = {
 const BookingAPI = {
     create: (data) => apiPost('/bookings', data),
     getById: (id) => apiGet(`/bookings/${id}`),
-    getReceipt: (id, userId) => apiGet(`/bookings/${id}/receipt?userId=${encodeURIComponent(userId)}`),
-    sendConfirmationEmail: (id, userId, customMessage = '') => apiPost(`/bookings/${id}/email-confirmation?userId=${encodeURIComponent(userId)}`, { customMessage }),
-    getByUser: (userId) => apiGet(`/bookings/user/${userId}`),
+    getReceipt: (id) => apiGet(`/bookings/${id}/receipt`),
+    sendConfirmationEmail: (id) => apiPost(`/bookings/${id}/email-confirmation`, {}),
+    getByUser: () => apiGet('/bookings/user/me'),
     cancel: (id) => apiPut(`/bookings/${id}/cancel`),
     getAvailableSeats: (showId) => apiGet(`/bookings/show/${showId}/available-seats`)
 };
@@ -167,16 +170,16 @@ const WatchPartyAPI = {
     create: (data) => apiPost('/groups/create', data),
     getByCode: (code) => apiGet(`/groups/${encodeURIComponent(code)}`),
     join: (code, data) => apiPost(`/groups/join/${encodeURIComponent(code)}`, data),
-    searchUsers: (query, excludeUserId) => apiGet(`/users/search?query=${encodeURIComponent(query)}&excludeUserId=${encodeURIComponent(excludeUserId)}`),
+    searchUsers: (query) => apiGet(`/users/search?query=${encodeURIComponent(query)}`),
     invite: (groupId, data) => apiPost(`/groups/${groupId}/invite`, data),
-    pendingInvites: (userId) => apiGet(`/invites/pending?userId=${encodeURIComponent(userId)}`),
+    pendingInvites: () => apiGet('/invites/pending'),
     respondInvite: (inviteId, data) => apiPost(`/invites/${inviteId}/respond`, data),
-    getState: (code, userId) => apiGet(`/groups/${encodeURIComponent(code)}/state?userId=${encodeURIComponent(userId)}`),
-    getMessages: (code, userId, afterId) => apiGet(`/groups/${encodeURIComponent(code)}/messages?userId=${encodeURIComponent(userId)}${afterId ? `&afterId=${encodeURIComponent(afterId)}` : ''}`),
+    getState: (code) => apiGet(`/groups/${encodeURIComponent(code)}/state`),
+    getMessages: (code, afterId) => apiGet(`/groups/${encodeURIComponent(code)}/messages${afterId ? `?afterId=${encodeURIComponent(afterId)}` : ''}`),
     sendMessage: (code, data) => apiPost(`/groups/${encodeURIComponent(code)}/messages`, data),
     updateRsvp: (code, data) => apiPost(`/groups/${encodeURIComponent(code)}/rsvp`, data),
-    getPolls: (code, userId) => apiGet(`/groups/${encodeURIComponent(code)}/polls?userId=${encodeURIComponent(userId)}`),
+    getPolls: (code) => apiGet(`/groups/${encodeURIComponent(code)}/polls`),
     createPoll: (code, data) => apiPost(`/groups/${encodeURIComponent(code)}/polls`, data),
     votePoll: (code, pollId, data) => apiPost(`/groups/${encodeURIComponent(code)}/polls/${pollId}/vote`, data),
-    closePoll: (code, pollId, userId) => apiPost(`/groups/${encodeURIComponent(code)}/polls/${pollId}/close?userId=${encodeURIComponent(userId)}`, {})
+    closePoll: (code, pollId) => apiPost(`/groups/${encodeURIComponent(code)}/polls/${pollId}/close`, {})
 };

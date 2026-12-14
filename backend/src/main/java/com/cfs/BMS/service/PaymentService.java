@@ -33,7 +33,6 @@ import java.util.Locale;
 @Service
 @RequiredArgsConstructor
 public class PaymentService {
-    private static final int HOLD_MINUTES = 10;
     private static final int MAX_SEATS = 10;
 
     private final BookingRepository bookingRepository;
@@ -41,6 +40,7 @@ public class PaymentService {
     private final UserService userService;
     private final ShowService showService;
     private final ApplicationEventPublisher eventPublisher;
+    private final SeatLayoutPolicyService seatLayoutPolicyService;
 
     @Value("${razorpay.key.id:}")
     private String keyId;
@@ -67,17 +67,23 @@ public class PaymentService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "All selected seats must exist and belong to this show's screen");
         }
+        int holdSeconds = seatLayoutPolicyService.holdTimeoutSeconds(show.getScreen());
         var occupied = bookingRepository.findOccupiedSeatIdsByShowId(show.getId(),
-                LocalDateTime.now().minusMinutes(HOLD_MINUTES));
+                LocalDateTime.now().minusSeconds(holdSeconds));
         if (seatIds.stream().anyMatch(occupied::contains)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "One or more selected seats are no longer available. Refresh the seat map.");
         }
+        var blocked = seatLayoutPolicyService.blockedSeatCodes(show.getScreen());
+        if (seats.stream().anyMatch(seat -> blocked.contains(seat.getSeatNumber().toUpperCase(java.util.Locale.ROOT))))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "One or more selected seats are blocked by the theatre.");
+        seatLayoutPolicyService.validateNoSingleSeatGap(show.getScreen(), seatRepository.findByScreenId(show.getScreen().getId()),
+                seats, seatRepository.findAllById(occupied));
         if (show.getTicketPrice() == null || show.getTicketPrice() <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This show has no valid ticket price");
         }
 
-        BigDecimal total = BigDecimal.valueOf(show.getTicketPrice()).multiply(BigDecimal.valueOf(seats.size()));
+        BigDecimal total = seatLayoutPolicyService.validateAndPrice(show.getScreen(), seats, show.getTicketPrice());
         long amountPaise;
         try {
             amountPaise = total.movePointRight(2).longValueExact();
@@ -104,13 +110,13 @@ public class PaymentService {
     }
 
     @Transactional
-    public VerifyPaymentResponse verify(VerifyPaymentRequest request) {
+    public VerifyPaymentResponse verify(VerifyPaymentRequest request, Long userId) {
         ensureConfigured();
         if (request == null || request.bookingId() == null || blank(request.orderId())
                 || blank(request.paymentId()) || blank(request.signature()) || blank(request.phone())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Booking and Razorpay payment details are required");
         }
-        Booking booking = bookingRepository.findById(request.bookingId())
+        Booking booking = bookingRepository.findByIdAndUserId(request.bookingId(), userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found"));
         String smsPhone = IndianPhoneNumber.normalize(request.phone());
         if (!smsPhone.equals(booking.getSmsPhone())) {
@@ -126,7 +132,8 @@ public class PaymentService {
         }
         if (booking.getStatus() != BookingStatus.PENDING
                 || (booking.getPaymentStatus() != PaymentStatus.PENDING && booking.getPaymentStatus() != PaymentStatus.FAILED)
-                || booking.getBookedAt().isBefore(LocalDateTime.now().minusMinutes(HOLD_MINUTES))) {
+                || booking.getBookedAt().isBefore(LocalDateTime.now().minusSeconds(
+                        seatLayoutPolicyService.holdTimeoutSeconds(booking.getShow().getScreen())))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Seat hold expired. Select the seats again.");
         }
         try {
@@ -152,6 +159,7 @@ public class PaymentService {
         booking.setRazorpaySignature(request.signature());
         booking.setPaymentStatus(PaymentStatus.PAID);
         booking.setStatus(BookingStatus.CONFIRMED);
+        if (booking.getTicketToken() == null) booking.setTicketToken(BookingService.newTicketToken());
         bookingRepository.save(booking);
         Show show = booking.getShow();
         var theater = show.getScreen().getTheater();
@@ -167,11 +175,11 @@ public class PaymentService {
     }
 
     @Transactional
-    public void recordFailure(PaymentFailureRequest request) {
+    public void recordFailure(PaymentFailureRequest request, Long userId) {
         ensureConfigured();
         if (request == null || request.bookingId() == null || blank(request.orderId()) || blank(request.paymentId()))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Booking and payment details are required");
-        Booking booking = bookingRepository.findById(request.bookingId())
+        Booking booking = bookingRepository.findByIdAndUserId(request.bookingId(), userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found"));
         if (!request.orderId().equals(booking.getRazorpayOrderId()) || booking.getStatus() != BookingStatus.PENDING)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Razorpay order does not match a pending booking");

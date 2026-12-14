@@ -2429,3 +2429,38 @@ body { width: 100%; max-width: 100%; overflow-x: clip !important; animation: non
 @media (prefers-reduced-motion: reduce) {
     .navbar .logo .logo-mark, .navbar .logo .logo-tix, .navbar .logo .logo-ify { animation: none !important; will-change: auto; }
 }
+
+/* Configurable theatre seat layout */
+.seat-selection-modal { width: min(980px, calc(100vw - 32px)); }
+.seat-layout-heading { display:flex; justify-content:space-between; gap:1rem; align-items:center; margin:.75rem 0 .25rem; color:#0f172a; font-size:.9rem; font-weight:700; }
+.seat-layout-heading span:last-child { color:#64748b; font-size:.78rem; font-weight:600; text-align:right; }
+.seat-map { align-items:stretch; overflow-x:auto; overscroll-behavior-x:contain; padding:1rem .75rem 1.2rem; }
+.seat-map::before { content:"SCREEN"; display:block; width:min(78%, 660px); margin:0 auto 1.1rem; padding:.45rem 1rem .7rem; color:#64748b; font-size:.68rem; font-weight:800; letter-spacing:.24em; text-align:center; border-top:3px solid #93c5fd; border-radius:50% 50% 0 0 / 100% 100% 0 0; box-shadow:0 -7px 18px -14px #2563eb; }
+.seat-map .screen-label, .seat-map + .screen-label { display:none; }
+.seat-row { width:max-content; min-width:100%; justify-content:center; gap:clamp(3px, .55vw, 8px); margin:.2rem auto; }
+.seat-row-label { flex:0 0 22px; color:#64748b; font-size:.7rem; }
+.seat { flex:0 0 32px; width:32px; height:30px; padding:0; border:1px solid #cbd5e1; border-radius:8px 8px 6px 6px; background:#fff; color:#334155; font-family:inherit; font-size:.62rem; font-weight:600; line-height:1; box-shadow:inset 0 -3px 0 rgba(15,23,42,.07); }
+.seat::before { content:""; position:absolute; inset:2px 5px auto; height:3px; border-radius:4px; background:currentColor; opacity:.22; }
+.seat { position:relative; }
+.seat.available:hover { background:#eff6ff; border-color:var(--seat-tier-color, #2563eb); color:var(--seat-tier-color, #1d4ed8); transform:translateY(-2px); }
+.seat.selected { background:#2563eb; border-color:#1d4ed8; color:#fff; box-shadow:0 4px 10px rgba(37,99,235,.22); }
+.seat.booked { background:#e2e8f0; border-color:#cbd5e1; color:#94a3b8; box-shadow:none; }
+.seat.blocked { background:repeating-linear-gradient(135deg,#f1f5f9,#f1f5f9 4px,#e2e8f0 4px,#e2e8f0 8px); border-color:#cbd5e1; color:#94a3b8; box-shadow:none; cursor:not-allowed; }
+.seat.friend-seat:not(.selected) { outline:2px solid #06b6d4; outline-offset:1px; }
+.seat.aisle-after { margin-right:clamp(12px, 2vw, 28px); }
+.seat-tier-legend { display:contents; }
+.seat-legend-box.state-available { background:#fff; border:1px solid #94a3b8; }
+.seat-legend-box.state-selected { background:#2563eb; }
+.seat-legend-box.state-booked { background:#e2e8f0; }
+.seat-legend-box.state-blocked { background:repeating-linear-gradient(135deg,#f1f5f9,#f1f5f9 3px,#cbd5e1 3px,#cbd5e1 6px); }
+.seat-legend-box.tier-swatch { border:0; }
+#theatre-screen-layout { min-height:190px; font: .78rem/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; }
+.seat-hold-status { margin:.7rem 0; padding:.65rem .8rem; border-radius:10px; background:#eff6ff; color:#1d4ed8; font-size:.83rem; font-weight:600; }
+@media (max-width:640px) {
+    .seat-selection-modal { padding:1rem; }
+    .seat-layout-heading { align-items:flex-start; flex-direction:column; gap:.2rem; }
+    .seat-layout-heading span:last-child { text-align:left; }
+    .seat-row { justify-content:flex-start; }
+    .seat { flex-basis:28px; width:28px; height:28px; font-size:.58rem; }
+    .seat-legend { justify-content:flex-start; gap:.8rem; }
+}

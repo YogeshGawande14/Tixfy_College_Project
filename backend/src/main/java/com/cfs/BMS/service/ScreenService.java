@@ -22,6 +22,7 @@ public class ScreenService {
         Screen screen = Screen.builder()
                 .name(request.getName())
                 .totalSeats(request.getTotalSeats())
+                .seatLayoutJson(request.getSeatLayoutJson())
                 .theater(theater)
                 .build();
         return screenRepository.save(screen);
