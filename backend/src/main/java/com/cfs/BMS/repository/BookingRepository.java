@@ -11,7 +11,12 @@ import com.cfs.BMS.enums.PaymentStatus;
 
 public interface BookingRepository extends JpaRepository<Booking, Long> {
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select b from Booking b where b.ticketToken = :ticketToken")
+    java.util.Optional<Booking> findByTicketTokenForUpdate(@Param("ticketToken") String ticketToken);
+
     List<Booking> findByUserId(Long userId);
+    java.util.Optional<Booking> findByIdAndUserId(Long id, Long userId);
     List<Booking> findByShowId(Long showId);
     List<Booking> findByShow_Screen_Theater_IdOrderByBookedAtDesc(Long theaterId);
     long countByShow_Screen_Theater_Id(Long theaterId);

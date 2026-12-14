@@ -134,7 +134,10 @@ const TixifyLanguages = [
 ];
 
 function setLoggedInUser(user) {
-    localStorage.setItem('bms_user', JSON.stringify(user));
+    if (user?.token) sessionStorage.setItem('tixify_customer_token', user.token);
+    const safeUser = { ...user };
+    delete safeUser.token;
+    localStorage.setItem('bms_user', JSON.stringify(safeUser));
     updateNavUser();
 }
 
@@ -179,6 +182,7 @@ function logout() {
         return;
     }
     localStorage.removeItem('bms_user');
+    sessionStorage.removeItem('tixify_customer_token');
     updateNavUser();
     showToast('Logged out successfully', 'success');
     const page = window.location.pathname.split('/').pop();

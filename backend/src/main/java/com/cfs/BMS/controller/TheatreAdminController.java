@@ -5,11 +5,14 @@ import com.cfs.BMS.dto.ScreenRequest;
 import com.cfs.BMS.dto.ShowRequest;
 import com.cfs.BMS.dto.TheatreBookingResponse;
 import com.cfs.BMS.dto.TheatreDashboardResponse;
+import com.cfs.BMS.dto.TicketVerificationRequest;
+import com.cfs.BMS.dto.TicketVerificationResponse;
 import com.cfs.BMS.entity.Screen;
 import com.cfs.BMS.entity.Show;
 import com.cfs.BMS.security.PortalPrincipal;
 import com.cfs.BMS.service.ShowService;
 import com.cfs.BMS.service.TheatrePortalService;
+import com.cfs.BMS.service.TicketVerificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,6 +26,14 @@ import java.util.List;
 public class TheatreAdminController {
     private final TheatrePortalService portalService;
     private final ShowService showService;
+    private final TicketVerificationService ticketVerificationService;
+
+    @PostMapping("/tickets/verify")
+    public ResponseEntity<TicketVerificationResponse> verifyTicket(
+            @RequestAttribute(PortalAuthInterceptor.PRINCIPAL_ATTRIBUTE) PortalPrincipal principal,
+            @RequestBody TicketVerificationRequest request) {
+        return ResponseEntity.ok(ticketVerificationService.admit(request.token(), principal.theatreId()));
+    }
 
     @GetMapping("/dashboard")
     public ResponseEntity<TheatreDashboardResponse> dashboard(

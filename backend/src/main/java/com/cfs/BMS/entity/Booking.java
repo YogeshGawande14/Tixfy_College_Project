@@ -63,6 +63,12 @@ public class Booking {
     @Column(length = 10)
     private String smsPhone;
 
+    @Column(name = "ticket_token", unique = true, length = 64)
+    private String ticketToken;
+
+    @Column(name = "ticket_used_at")
+    private LocalDateTime ticketUsedAt;
+
     private LocalDateTime bookedAt;
 
     @PrePersist

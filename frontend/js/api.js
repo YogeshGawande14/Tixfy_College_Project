@@ -5,8 +5,8 @@ async function apiFetch(url, options) {
     try {
         const request = options || {};
         const headers = new Headers(request.headers || {});
-        const portalToken = sessionStorage.getItem('tixify_portal_token');
-        if (portalToken) headers.set('Authorization', `Bearer ${portalToken}`);
+        const token = sessionStorage.getItem('tixify_portal_token') || sessionStorage.getItem('tixify_customer_token');
+        if (token) headers.set('Authorization', `Bearer ${token}`);
         return await fetch(url, { ...request, headers });
     } catch (error) {
         throw new Error(`Cannot reach the Tixify API at ${API}. Make sure the Spring Boot app is running in IntelliJ and try again.`);
@@ -148,9 +148,9 @@ const ShowAPI = {
 const BookingAPI = {
     create: (data) => apiPost('/bookings', data),
     getById: (id) => apiGet(`/bookings/${id}`),
-    getReceipt: (id, userId) => apiGet(`/bookings/${id}/receipt?userId=${encodeURIComponent(userId)}`),
-    sendConfirmationEmail: (id, userId, customMessage = '') => apiPost(`/bookings/${id}/email-confirmation?userId=${encodeURIComponent(userId)}`, { customMessage }),
-    getByUser: (userId) => apiGet(`/bookings/user/${userId}`),
+    getReceipt: (id) => apiGet(`/bookings/${id}/receipt`),
+    sendConfirmationEmail: (id, customMessage = '') => apiPost(`/bookings/${id}/email-confirmation`, { customMessage }),
+    getByUser: () => apiGet('/bookings/user/me'),
     cancel: (id) => apiPut(`/bookings/${id}/cancel`),
     getAvailableSeats: (showId) => apiGet(`/bookings/show/${showId}/available-seats`)
 };

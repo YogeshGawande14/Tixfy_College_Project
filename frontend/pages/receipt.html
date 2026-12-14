@@ -100,14 +100,14 @@
                     <aside class="ticket-qr-panel">
                         <div class="ticket-qr-frame"><div id="receipt-qr" role="img" aria-label="Entry QR code for booking ${escapeHtml(code)}"></div></div>
                         <p class="ticket-scan-title">Scan at the entrance</p>
-                        <p class="ticket-scan-copy">This QR code contains your booking reference.</p>
+                        <p class="ticket-scan-copy">Secure single-use entry. The QR code can be scanned once.</p>
                     </aside>
                 </article>`;
 
             const qrTarget = document.getElementById('receipt-qr');
             if (window.QRCode) {
                 new QRCode(qrTarget, {
-                    text: JSON.stringify({ app: 'Tixify', booking: code }),
+                    text: JSON.stringify({ app: 'Tixify', token: receipt.ticketToken }),
                     width: 176,
                     height: 176,
                     colorDark: '#15171c',
@@ -128,7 +128,7 @@
             button.textContent = 'Sending email…';
             try {
                 const customMessage = document.getElementById('receipt-custom-message').value.trim();
-                const result = await BookingAPI.sendConfirmationEmail(receiptId, user.id, customMessage);
+                const result = await BookingAPI.sendConfirmationEmail(receiptId, customMessage);
                 emailStatus.hidden = false;
                 emailStatus.classList.toggle('is-sent', result.emailSent === true);
                 emailStatus.textContent = result.emailSent
@@ -157,7 +157,7 @@
             }
 
             try {
-                const receipt = await BookingAPI.getReceipt(receiptId, user.id);
+                const receipt = await BookingAPI.getReceipt(receiptId);
                 renderReceipt(receipt);
             } catch (error) {
                 document.getElementById('receipt-content').innerHTML = `<div class="receipt-error"><h2>We couldn’t load this ticket</h2><p>${escapeHtml(error.message)}</p><a class="btn btn-primary" href="bookings.html">Go to my bookings</a></div>`;

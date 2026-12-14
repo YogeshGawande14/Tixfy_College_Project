@@ -14,4 +14,5 @@ public class ScreenRequest {
     private String name;
     private Integer totalSeats;
     private Long theaterId;
+    private String seatLayoutJson;
 }

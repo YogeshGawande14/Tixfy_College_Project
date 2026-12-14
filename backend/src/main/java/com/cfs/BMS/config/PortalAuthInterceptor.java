@@ -56,6 +56,9 @@ public class PortalAuthInterceptor implements HandlerInterceptor {
         if ("POST".equals(method) && "/api/auth/logout".equals(path)) return "STAFF";
         if (path.startsWith("/api/super-admin/")) return "SUPER_ADMIN";
         if (path.startsWith("/api/theatre-admin/")) return "THEATRE_ADMIN";
+        if (path.startsWith("/api/payment/") || path.startsWith("/api/demo-payment/")) return "USER";
+        if (path.startsWith("/api/bookings/")
+                && !path.matches("/api/bookings/show/\\d+/available-seats")) return "USER";
         if ("GET".equals(method) && "/api/users".equals(path)) return "SUPER_ADMIN";
         if (("POST".equals(method) && ("/api/cities".equals(path) || "/api/movies".equals(path)
                 || "/api/theaters".equals(path) || "/api/screens".equals(path)

@@ -21,6 +21,9 @@ public class Screen {
 
     private Integer totalSeats;
 
+    @Column(name = "seat_layout_json", columnDefinition = "text")
+    private String seatLayoutJson;
+
     @ManyToOne
     @JoinColumn(name = "theater_id",nullable = false)
     private Theater theater;
