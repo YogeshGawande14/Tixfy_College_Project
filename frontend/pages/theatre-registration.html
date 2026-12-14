@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f4f7fb">
+    <title>Register Your Theatre - Tixify</title>
+    <link rel="stylesheet" href="../css/style.css?v=layout-motion-20261214">
+</head>
+<body class="portal-page" data-portal-page="theatre-registration">
+    <nav class="navbar">
+        <a href="../index.html" class="logo"><svg class="logo-mark" viewBox="0 0 34 34" aria-hidden="true"><rect x="1" y="1" width="32" height="32" rx="9" fill="#1d4ed8"/><path d="M8 8.5h18v17H8z" fill="white"/><path d="m15 12.5 7 4.5-7 4.5z" fill="#1d4ed8"/></svg><span class="logo-wordmark"><span class="logo-tix">Tix</span><span class="logo-ify">ify</span></span></a>
+        <div class="nav-links"><a href="../index.html">Home</a><a href="theatre-admin.html" target="_blank" rel="noopener">Partner login</a></div>
+        <div class="nav-user" id="nav-user"></div>
+    </nav>
+    <main class="portal-shell">
+        <div class="portal-split">
+            <aside class="portal-story">
+                <p class="eyebrow" style="color:#bfdbfe">TIXIFY THEATRE PARTNERS</p>
+                <h1>Bring your cinema to more moviegoers.</h1>
+                <p>Submit your theatre for review. Once approved, your dedicated manager can publish screens and showtimes for customers to book.</p>
+                <ul class="portal-story-list"><li>Reach local audiences across Maharashtra</li><li>Manage showtimes and ticket prices</li><li>Track bookings from one private portal</li></ul>
+            </aside>
+            <section class="portal-form-panel">
+                <p class="eyebrow">PARTNER APPLICATION</p>
+                <h2>Register your theatre</h2>
+                <p>Submit the theatre and manager details. Your application starts as pending and is reviewed by Tixify.</p>
+                <div id="theatre-registration-form-wrap">
+                    <div class="portal-stepper" aria-label="Application steps">
+                        <div class="portal-step is-current" data-step-indicator="1"><b>1</b> Theatre details</div>
+                        <div class="portal-step" data-step-indicator="2"><b>2</b> Manager account</div>
+                    </div>
+                    <form id="theatre-registration-form" class="portal-form" novalidate>
+                        <section class="portal-step-panel" data-step-panel="1">
+                            <div class="portal-form-grid">
+                                <div class="form-group"><label for="theatre-name">Theatre name</label><input id="theatre-name" name="theatreName" maxlength="120" autocomplete="organization" required></div>
+                                <div class="form-group"><label for="theatre-city">City</label><select id="theatre-city" name="cityId" required><option value="">Choose a city</option></select></div>
+                                <div class="form-group" style="grid-column:1/-1"><label for="theatre-address">Full address</label><input id="theatre-address" name="address" maxlength="240" autocomplete="street-address" required></div>
+                                <div class="form-group"><label for="theatre-license">Cinema licence number</label><input id="theatre-license" name="licenseNumber" maxlength="100" required></div>
+                                <div class="form-group"><label for="theatre-screens">Registered screen count</label><input id="theatre-screens" name="totalScreens" type="number" min="1" max="100" required></div>
+                                <div class="form-group"><label for="theatre-capacity">Total seating capacity</label><input id="theatre-capacity" name="seatingCapacity" type="number" min="1" required></div>
+                            </div>
+                            <p class="portal-form-error" id="theatre-step-one-error" aria-live="polite"></p>
+                            <button class="btn btn-primary btn-block" id="theatre-next-step" type="button">Continue to manager details</button>
+                        </section>
+                        <section class="portal-step-panel" data-step-panel="2" hidden>
+                            <div class="portal-form-grid">
+                                <div class="form-group"><label for="manager-name">Manager full name</label><input id="manager-name" name="managerName" autocomplete="name" required></div>
+                                <div class="form-group"><label for="manager-email">Manager email</label><input id="manager-email" name="managerEmail" type="email" autocomplete="email" required></div>
+                                <div class="form-group"><label for="manager-phone">Indian mobile number</label><input id="manager-phone" name="managerPhone" type="tel" inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" placeholder="10-digit number" required></div>
+                                <div class="form-group"><label for="manager-password">Create password</label><input id="manager-password" name="password" type="password" minlength="8" autocomplete="new-password" required></div>
+                                <div class="form-group" style="grid-column:1/-1"><label for="manager-password-confirm">Confirm password</label><input id="manager-password-confirm" type="password" minlength="8" autocomplete="new-password" required></div>
+                            </div>
+                            <p class="portal-form-hint">This account belongs to the theatre manager. It can access only this theatre after approval.</p>
+                            <p class="portal-form-error" id="theatre-step-two-error" aria-live="polite"></p>
+                            <div style="display:flex;gap:.6rem;flex-wrap:wrap"><button class="btn btn-outline" id="theatre-previous-step" type="button">Back</button><button class="btn btn-primary" id="theatre-submit" type="submit">Submit for review</button></div>
+                        </section>
+                    </form>
+                </div>
+                <section class="portal-confirmation portal-hidden" id="theatre-registration-success" hidden aria-live="polite">
+                    <div class="portal-confirmation-mark" aria-hidden="true">✓</div>
+                    <h2>Application received</h2>
+                    <p>Your theatre is waiting for Super Admin review. The manager can sign in after the application is approved.</p>
+                    <div class="portal-application-id">Application <span id="theatre-application-id"></span></div>
+                    <span class="portal-status pending">PENDING REVIEW</span>
+                    <a class="btn btn-outline" href="theatre-admin.html" target="_blank" rel="noopener">Theatre partner login</a>
+                </section>
+            </section>
+        </div>
+    </main>
+    <script src="../js/api.js?v=theatre-portals-20261213"></script>
+    <script src="../js/utils.js?v=auth-nav-20261213"></script>
+    <script src="../js/theatre-portals.js?v=theatre-portals-20261213"></script>
+</body>
+</html>

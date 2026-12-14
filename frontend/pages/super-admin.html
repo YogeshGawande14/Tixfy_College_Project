@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f4f7fb">
+    <title>Super Admin - Tixify</title>
+    <link rel="stylesheet" href="../css/style.css?v=layout-motion-20261214">
+</head>
+<body class="portal-page" data-portal-page="super-admin">
+    <nav class="navbar">
+        <a href="../index.html" class="logo"><svg class="logo-mark" viewBox="0 0 34 34" aria-hidden="true"><rect x="1" y="1" width="32" height="32" rx="9" fill="#1d4ed8"/><path d="M8 8.5h18v17H8z" fill="white"/><path d="m15 12.5 7 4.5-7 4.5z" fill="#1d4ed8"/></svg><span class="logo-wordmark"><span class="logo-tix">Tix</span><span class="logo-ify">ify</span></span></a>
+        <div class="nav-links"><a href="../index.html">Home</a><a href="admin.html">Global catalog</a></div>
+        <div class="nav-user" id="nav-user"></div>
+    </nav>
+    <main class="portal-shell">
+        <header class="portal-dashboard-head"><div><p class="eyebrow">PLATFORM GOVERNANCE</p><h1>Tixify command center</h1><p>Review partner applications and manage the global movie catalogue.</p></div></header>
+        <div class="portal-tabs" role="tablist" aria-label="Super Admin workspace">
+            <button class="portal-tab" type="button" role="tab" aria-selected="true" data-super-tab="approvals">Theatre approvals</button>
+            <button class="portal-tab" type="button" role="tab" aria-selected="false" data-super-tab="catalog">Global catalogue</button>
+        </div>
+        <section class="super-admin-approvals" id="super-admin-approvals" data-super-panel="approvals">
+            <div class="portal-panel-heading">
+                <div><h2>Applications and access</h2><p id="super-admin-approval-message" class="portal-form-hint" aria-live="polite">Loading applications…</p></div>
+                <div style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap"><label for="super-admin-status-filter">Status</label><select id="super-admin-status-filter"><option value="PENDING">Pending review</option><option value="ALL">All theatres</option><option value="ACTIVE">Active</option><option value="REJECTED">Rejected</option><option value="SUSPENDED">Suspended</option></select><button class="btn btn-outline btn-sm" id="super-admin-refresh" type="button">Refresh</button></div>
+            </div>
+            <div class="portal-list" id="super-admin-theatre-list"></div>
+            <dialog class="portal-dialog" id="super-admin-reject-dialog">
+                <form id="super-admin-reject-form" method="dialog">
+                    <h2>Reject theatre application</h2>
+                    <p>Add a short reason so the applicant understands the decision.</p>
+                    <label for="super-admin-reject-reason">Reason</label>
+                    <textarea id="super-admin-reject-reason" maxlength="500" required></textarea>
+                    <p class="portal-form-error" id="super-admin-reject-error" aria-live="polite"></p>
+                    <div class="portal-row-actions"><button class="btn btn-outline" id="super-admin-reject-cancel" type="button">Cancel</button><button class="btn btn-primary" id="super-admin-reject-submit" type="submit">Confirm rejection</button></div>
+                </form>
+            </dialog>
+        </section>
+        <section class="super-admin-catalog" data-super-panel="catalog" hidden>
+            <iframe src="admin.html?embedded=1" title="Tixify global catalog management"></iframe>
+        </section>
+    </main>
+    <script src="../js/api.js?v=theatre-portals-20261213"></script>
+    <script src="../js/utils.js?v=auth-nav-20261213"></script>
+    <script src="../js/theatre-portals.js?v=theatre-portals-20261213"></script>
+</body>
+</html>

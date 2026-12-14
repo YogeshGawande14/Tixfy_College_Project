@@ -4,6 +4,7 @@ import com.cfs.BMS.dto.*;
 import com.cfs.BMS.entity.Booking;
 import com.cfs.BMS.entity.Seat;
 import com.cfs.BMS.entity.Show;
+import com.cfs.BMS.event.BookingSmsRequested;
 import com.cfs.BMS.enums.BookingStatus;
 import com.cfs.BMS.enums.PaymentStatus;
 import com.cfs.BMS.repository.BookingRepository;
@@ -16,6 +17,7 @@ import com.razorpay.RazorpayClient;
 import com.razorpay.RazorpayException;
 import com.razorpay.Utils;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,8 +25,10 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
@@ -36,6 +40,7 @@ public class PaymentService {
     private final SeatRepository seatRepository;
     private final UserService userService;
     private final ShowService showService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Value("${razorpay.key.id:}")
     private String keyId;
@@ -52,6 +57,7 @@ public class PaymentService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Select 1 to 10 different seats and provide a user and show");
         }
+        String smsPhone = IndianPhoneNumber.normalize(request.phone());
         List<Long> seatIds = request.seatIds().stream().sorted().toList();
         var user = userService.getUserById(request.userId());
         Show show = showService.getShowById(request.showId());
@@ -81,7 +87,8 @@ public class PaymentService {
         if (amountPaise <= 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid booking amount");
 
         Booking booking = bookingRepository.save(Booking.builder().user(user).show(show).seats(seats)
-                .totalPrice(total.doubleValue()).status(BookingStatus.PENDING).paymentStatus(PaymentStatus.PENDING).build());
+                .smsPhone(smsPhone).totalPrice(total.doubleValue()).status(BookingStatus.PENDING)
+                .paymentStatus(PaymentStatus.PENDING).build());
         try {
             JSONObject body = new JSONObject().put("amount", amountPaise).put("currency", "INR")
                     .put("receipt", "TIX-" + booking.getId());
@@ -100,11 +107,15 @@ public class PaymentService {
     public VerifyPaymentResponse verify(VerifyPaymentRequest request) {
         ensureConfigured();
         if (request == null || request.bookingId() == null || blank(request.orderId())
-                || blank(request.paymentId()) || blank(request.signature())) {
+                || blank(request.paymentId()) || blank(request.signature()) || blank(request.phone())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Booking and Razorpay payment details are required");
         }
         Booking booking = bookingRepository.findById(request.bookingId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found"));
+        String smsPhone = IndianPhoneNumber.normalize(request.phone());
+        if (!smsPhone.equals(booking.getSmsPhone())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mobile number does not match this booking.");
+        }
         if (!request.orderId().equals(booking.getRazorpayOrderId())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Razorpay order does not match this booking");
         }
@@ -142,6 +153,16 @@ public class PaymentService {
         booking.setPaymentStatus(PaymentStatus.PAID);
         booking.setStatus(BookingStatus.CONFIRMED);
         bookingRepository.save(booking);
+        Show show = booking.getShow();
+        var theater = show.getScreen().getTheater();
+        List<String> seats = booking.getSeats().stream()
+                .map(Seat::getSeatNumber)
+                .sorted()
+                .toList();
+        eventPublisher.publishEvent(new BookingSmsRequested(
+                booking.getSmsPhone(), String.valueOf(booking.getId()), show.getMovie().getTitle(),
+                theater.getName(), show.getShowDate().format(DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.ENGLISH)),
+                show.getStartTime().format(DateTimeFormatter.ofPattern("hh:mm a", Locale.ENGLISH)), seats));
         return new VerifyPaymentResponse(booking.getId(), PaymentStatus.PAID.name(), true);
     }
 

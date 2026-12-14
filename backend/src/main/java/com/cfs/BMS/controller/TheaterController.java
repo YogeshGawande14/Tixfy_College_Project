@@ -3,6 +3,8 @@ package com.cfs.BMS.controller;
 
 import com.cfs.BMS.entity.Theater;
 import com.cfs.BMS.dto.TheaterRequest;
+import com.cfs.BMS.dto.TheatreRegistrationRequest;
+import com.cfs.BMS.dto.TheatreRegistrationResponse;
 import com.cfs.BMS.service.TheaterService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -22,6 +24,11 @@ import java.util.List;
 public class TheaterController {
 
     private final TheaterService theaterService;
+
+    @PostMapping("/register")
+    public ResponseEntity<TheatreRegistrationResponse> registerTheatre(@RequestBody TheatreRegistrationRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(theaterService.registerTheatre(request));
+    }
 
     @PostMapping
     public ResponseEntity<Theater> addTheater(@RequestBody TheaterRequest request) {

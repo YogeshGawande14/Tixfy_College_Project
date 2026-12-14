@@ -3,7 +3,11 @@ const API = 'http://localhost:8081/api';
 
 async function apiFetch(url, options) {
     try {
-        return await fetch(url, options);
+        const request = options || {};
+        const headers = new Headers(request.headers || {});
+        const portalToken = sessionStorage.getItem('tixify_portal_token');
+        if (portalToken) headers.set('Authorization', `Bearer ${portalToken}`);
+        return await fetch(url, { ...request, headers });
     } catch (error) {
         throw new Error(`Cannot reach the Tixify API at ${API}. Make sure the Spring Boot app is running in IntelliJ and try again.`);
     }
@@ -29,6 +33,7 @@ async function apiPost(endpoint, data) {
         const err = await res.json().catch(() => ({ message: res.statusText }));
         throw new Error(err.message || err.detail || err.title || 'Request failed');
     }
+    if (res.status === 204) return null;
     return res.json();
 }
 
@@ -62,11 +67,28 @@ const UserAPI = {
     isAdminSetupAvailable: () => apiGet('/users/admin/setup-available'),
     registerFirstAdmin: (data) => apiPost('/users/admin/register', data),
     login: (data) => apiPost('/users/login', data),
+    portalLogin: (data) => apiPost('/auth/portal-login', data),
     requestPasswordReset: (data) => apiPost('/users/forgot-password', data),
     verifyPasswordResetCode: (data) => apiPost('/users/verify-reset-code', data),
     resetPassword: (data) => apiPost('/users/reset-password', data),
     getAll: () => apiGet('/users'),
     getById: (id) => apiGet(`/users/${id}`)
+};
+
+const PortalAPI = {
+    logout: () => apiPost('/auth/logout', {}),
+    registerTheatre: (data) => apiPost('/theaters/register', data),
+    theatres: (status = 'ALL') => apiGet(`/super-admin/theatres?status=${encodeURIComponent(status)}`),
+    setTheatreStatus: (id, status, rejectionReason = '') => apiPut(`/super-admin/theatres/${encodeURIComponent(id)}/status`, { status, rejectionReason }),
+    dashboard: () => apiGet('/theatre-admin/dashboard'),
+    screens: () => apiGet('/theatre-admin/screens'),
+    addScreen: (data) => apiPost('/theatre-admin/screens', data),
+    updateScreen: (id, data) => apiPut(`/theatre-admin/screens/${encodeURIComponent(id)}`, data),
+    shows: () => apiGet('/theatre-admin/shows'),
+    addShow: (data) => apiPost('/theatre-admin/shows', data),
+    updateShow: (id, data) => apiPut(`/theatre-admin/shows/${encodeURIComponent(id)}`, data),
+    deleteShow: (id) => apiDelete(`/theatre-admin/shows/${encodeURIComponent(id)}`),
+    bookings: () => apiGet('/theatre-admin/bookings')
 };
 
 // ===== CITY APIs =====

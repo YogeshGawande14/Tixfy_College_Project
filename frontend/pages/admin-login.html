@@ -4,11 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Login - Tixify</title>
-    <link rel="stylesheet" href="../css/style.css?v=city-picker-modern-20261020">
+    <link rel="stylesheet" href="../css/style.css?v=layout-motion-20261214">
 </head>
 <body class="page-auth">
     <nav class="navbar">
-        <a href="../index.html" class="logo">Tixify</a>
+        <a href="../index.html" class="logo"><svg class="logo-mark" viewBox="0 0 34 34" aria-hidden="true"><defs><linearGradient id="tixify-logo-gradient" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1d4ed8"/><stop offset="1" stop-color="#0284c7"/></linearGradient><mask id="tixify-ticket-mask"><rect width="34" height="34" fill="white"/><circle cx="1" cy="17" r="3" fill="black"/><circle cx="33" cy="17" r="3" fill="black"/></mask></defs><rect x="1" y="1" width="32" height="32" rx="9" fill="url(#tixify-logo-gradient)"/><path d="M8 8.5h18v17H8z" fill="white" mask="url(#tixify-ticket-mask)"/><path d="m15 12.5 7 4.5-7 4.5z" fill="#1d4ed8"/></svg><span class="logo-wordmark"><span class="logo-tix">Tix</span><span class="logo-ify">ify</span></span></a>
         <div class="nav-links">
             <a href="../index.html">Home</a>
             <a href="movies.html">Movies</a>
@@ -20,12 +20,12 @@
         <aside class="auth-story">
             <p class="eyebrow">TIXIFY ADMIN</p>
             <h1>Manage your <span>movie workspace.</span></h1>
-            <p>Sign in with an account that has the ADMIN role to manage movies, theaters, screens and shows.</p>
-            <div class="auth-perks"><span>Manage the movie catalog</span><span>Organize theaters and screens</span><span>Publish showtimes</span></div>
+            <p>Sign in with your Super Admin account to review theatre partners and manage the Tixify catalogue.</p>
+            <div class="auth-perks"><span>Review partner applications</span><span>Manage the movie catalogue</span><span>Oversee platform activity</span></div>
         </aside>
         <section class="card auth-card">
             <div class="card-body" style="padding:2rem;">
-                <h2 style="text-align:center; margin-bottom:1.5rem; color:var(--white);">Admin Login</h2>
+                <h2 style="text-align:center; margin-bottom:1.5rem; color:var(--white);">Super Admin sign in</h2>
                 <form id="admin-login-form" onsubmit="handleAdminLogin(event)">
                     <div class="form-group">
                         <label for="admin-email">Admin email</label>
@@ -35,7 +35,7 @@
                         <label for="admin-password">Password</label>
                         <input type="password" id="admin-password" placeholder="Enter your password" autocomplete="current-password" required>
                     </div>
-                    <button type="submit" class="btn btn-primary btn-block" style="margin-top:.5rem;">Sign in as Admin</button>
+                    <button type="submit" class="btn btn-primary btn-block" style="margin-top:.5rem;">Sign in to Super Admin</button>
                 </form>
                 <p style="text-align:center; margin-top:1rem; color:var(--text-muted); font-size:.9rem;">
                     Customer? <a href="login.html" style="color:var(--primary); font-weight:600;">Use customer login</a>
@@ -66,13 +66,13 @@
                 password: document.getElementById('admin-password').value
             };
             try {
-                const user = await UserAPI.login(credentials);
-                if (String(user.role || '').toUpperCase() !== 'ADMIN') {
-                    showToast('This account does not have admin access.', 'error');
+                const user = await UserAPI.portalLogin(credentials);
+                if (String(user.role || '').toUpperCase() !== 'SUPER_ADMIN') {
+                    showToast('This account does not have Super Admin access.', 'error');
                     return;
                 }
-                setLoggedInUser(user);
-                window.location.replace('admin.html');
+                setPortalUser(user);
+                window.location.replace('super-admin.html');
             } catch (error) {
                 showToast(error.message || 'Could not sign in. Check your credentials and try again.', 'error');
             }
