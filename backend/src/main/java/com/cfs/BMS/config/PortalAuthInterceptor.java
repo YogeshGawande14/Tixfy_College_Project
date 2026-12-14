@@ -32,10 +32,11 @@ public class PortalAuthInterceptor implements HandlerInterceptor {
                 ? authorization.substring(7).trim() : null;
         PortalPrincipal principal = sessionService.resolve(token);
         if (principal == null) {
-            writeError(response, HttpServletResponse.SC_UNAUTHORIZED, "Staff sign-in required. Please sign in again.");
+            writeError(response, HttpServletResponse.SC_UNAUTHORIZED, "Sign-in required. Please sign in and try again.");
             return false;
         }
-        if (!"STAFF".equals(requiredRole) && !requiredRole.equals(principal.role())) {
+        if (!"STAFF".equals(requiredRole) && !"AUTHENTICATED".equals(requiredRole)
+                && !requiredRole.equals(principal.role())) {
             writeError(response, HttpServletResponse.SC_FORBIDDEN, "Your account does not have access to this portal.");
             return false;
         }
@@ -53,19 +54,27 @@ public class PortalAuthInterceptor implements HandlerInterceptor {
     }
 
     private String requiredRole(String path, String method) {
+        if ("POST".equals(method) && ("/api/auth/portal-login".equals(path)
+                || "/api/users/register".equals(path) || "/api/users/login".equals(path)
+                || "/api/users/admin/register".equals(path) || "/api/users/forgot-password".equals(path)
+                || "/api/users/verify-reset-code".equals(path) || "/api/users/reset-password".equals(path)
+                || "/api/theaters/register".equals(path))) return null;
+        if ("GET".equals(method) && "/api/users/admin/setup-available".equals(path)) return null;
         if ("POST".equals(method) && "/api/auth/logout".equals(path)) return "STAFF";
         if (path.startsWith("/api/super-admin/")) return "SUPER_ADMIN";
         if (path.startsWith("/api/theatre-admin/")) return "THEATRE_ADMIN";
-        if (path.startsWith("/api/payment/") || path.startsWith("/api/demo-payment/")) return "USER";
-        if (path.startsWith("/api/bookings/")
-                && !path.matches("/api/bookings/show/\\d+/available-seats")) return "USER";
+        if ("POST".equals(method) && "/api/sms/test".equals(path)) return "SUPER_ADMIN";
         if ("GET".equals(method) && "/api/users".equals(path)) return "SUPER_ADMIN";
+        if ("GET".equals(method) && path.matches("/api/users/\\d+")) return "AUTHENTICATED";
         if (("POST".equals(method) && ("/api/cities".equals(path) || "/api/movies".equals(path)
                 || "/api/theaters".equals(path) || "/api/screens".equals(path)
                 || "/api/seats".equals(path) || "/api/shows".equals(path)))
-                || ("PUT".equals(method) && path.startsWith("/api/movies/"))
-                || ("DELETE".equals(method) && path.startsWith("/api/movies/"))) return "SUPER_ADMIN";
-        return null;
+                || ("PUT".equals(method) && path.matches("/api/(cities|movies|theaters|screens|seats|shows)/\\d+"))
+                || ("DELETE".equals(method) && path.matches("/api/(cities|movies|theaters|screens|seats|shows)/\\d+"))) return "SUPER_ADMIN";
+        if ("GET".equals(method) && (path.matches("/api/(cities|movies|theaters|screens|seats|shows)(/.*)?")
+                || "/api".equals(path) || "/api/health".equals(path))) return null;
+        if ("GET".equals(method) && path.matches("/api/bookings/show/\\d+/available-seats")) return null;
+        return "USER";
     }
 
     private void writeError(HttpServletResponse response, int status, String message) throws IOException {

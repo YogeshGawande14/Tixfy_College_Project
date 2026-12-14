@@ -1,5 +1,8 @@
 // ===== API BASE URL =====
-const API = 'http://localhost:8081/api';
+const API_HOST = window.location.hostname || 'localhost';
+const API = window.TIXIFY_API_BASE || (window.location.port === '8081'
+    ? `${window.location.origin}/api`
+    : `${window.location.protocol === 'https:' ? 'https:' : 'http:'}//${API_HOST}:8081/api`);
 
 async function apiFetch(url, options) {
     try {
@@ -167,16 +170,16 @@ const WatchPartyAPI = {
     create: (data) => apiPost('/groups/create', data),
     getByCode: (code) => apiGet(`/groups/${encodeURIComponent(code)}`),
     join: (code, data) => apiPost(`/groups/join/${encodeURIComponent(code)}`, data),
-    searchUsers: (query, excludeUserId) => apiGet(`/users/search?query=${encodeURIComponent(query)}&excludeUserId=${encodeURIComponent(excludeUserId)}`),
+    searchUsers: (query) => apiGet(`/users/search?query=${encodeURIComponent(query)}`),
     invite: (groupId, data) => apiPost(`/groups/${groupId}/invite`, data),
-    pendingInvites: (userId) => apiGet(`/invites/pending?userId=${encodeURIComponent(userId)}`),
+    pendingInvites: () => apiGet('/invites/pending'),
     respondInvite: (inviteId, data) => apiPost(`/invites/${inviteId}/respond`, data),
-    getState: (code, userId) => apiGet(`/groups/${encodeURIComponent(code)}/state?userId=${encodeURIComponent(userId)}`),
-    getMessages: (code, userId, afterId) => apiGet(`/groups/${encodeURIComponent(code)}/messages?userId=${encodeURIComponent(userId)}${afterId ? `&afterId=${encodeURIComponent(afterId)}` : ''}`),
+    getState: (code) => apiGet(`/groups/${encodeURIComponent(code)}/state`),
+    getMessages: (code, afterId) => apiGet(`/groups/${encodeURIComponent(code)}/messages${afterId ? `?afterId=${encodeURIComponent(afterId)}` : ''}`),
     sendMessage: (code, data) => apiPost(`/groups/${encodeURIComponent(code)}/messages`, data),
     updateRsvp: (code, data) => apiPost(`/groups/${encodeURIComponent(code)}/rsvp`, data),
-    getPolls: (code, userId) => apiGet(`/groups/${encodeURIComponent(code)}/polls?userId=${encodeURIComponent(userId)}`),
+    getPolls: (code) => apiGet(`/groups/${encodeURIComponent(code)}/polls`),
     createPoll: (code, data) => apiPost(`/groups/${encodeURIComponent(code)}/polls`, data),
     votePoll: (code, pollId, data) => apiPost(`/groups/${encodeURIComponent(code)}/polls/${pollId}/vote`, data),
-    closePoll: (code, pollId, userId) => apiPost(`/groups/${encodeURIComponent(code)}/polls/${pollId}/close?userId=${encodeURIComponent(userId)}`, {})
+    closePoll: (code, pollId) => apiPost(`/groups/${encodeURIComponent(code)}/polls/${pollId}/close`, {})
 };

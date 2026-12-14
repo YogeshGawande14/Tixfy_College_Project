@@ -134,6 +134,8 @@ const TixifyLanguages = [
 ];
 
 function setLoggedInUser(user) {
+    sessionStorage.removeItem('tixify_portal_token');
+    sessionStorage.removeItem('tixify_portal_user');
     if (user?.token) sessionStorage.setItem('tixify_customer_token', user.token);
     const safeUser = { ...user };
     delete safeUser.token;
@@ -153,6 +155,8 @@ function getPortalUser() {
 
 function setPortalUser(user) {
     if (!user?.token) throw new Error('The portal did not return a secure sign-in session.');
+    localStorage.removeItem('bms_user');
+    sessionStorage.removeItem('tixify_customer_token');
     sessionStorage.setItem('tixify_portal_token', user.token);
     const safeUser = { ...user };
     delete safeUser.token;
@@ -181,6 +185,7 @@ function logout() {
         window.location.replace(getPagePath(user?.role === 'THEATRE_ADMIN' ? 'pages/theatre-admin.html' : 'pages/admin-login.html'));
         return;
     }
+    if (typeof PortalAPI !== 'undefined') PortalAPI.logout().catch(() => {});
     localStorage.removeItem('bms_user');
     sessionStorage.removeItem('tixify_customer_token');
     updateNavUser();
@@ -263,12 +268,21 @@ function ensurePageAccess() {
 
     const user = getLoggedInUser();
     if (['admin.html', 'super-admin.html'].includes(page)) {
-        if (!user || !sessionStorage.getItem('tixify_portal_token')
-                || !['ADMIN', 'SUPER_ADMIN'].includes(String(user.role || '').toUpperCase())) {
+        const role = String(user?.role || '').toUpperCase();
+        const allowed = page === 'super-admin.html' ? ['SUPER_ADMIN', 'ADMIN'].includes(role)
+            : ['ADMIN', 'SUPER_ADMIN'].includes(role);
+        if (!user || !sessionStorage.getItem('tixify_portal_token') || !allowed) {
             window.location.replace(getPagePath('pages/admin-login.html'));
             return false;
         }
         return true;
+    }
+    const portalRole = String(user?.role || '').toUpperCase();
+    if (user && page !== 'theatre-admin.html' && portalRole !== 'USER') {
+        const target = portalRole === 'THEATRE_ADMIN' ? 'pages/theatre-admin.html'
+            : ['ADMIN', 'SUPER_ADMIN'].includes(portalRole) ? 'pages/super-admin.html' : 'pages/login.html';
+        window.location.replace(getPagePath(target));
+        return false;
     }
     if (!user) {
         const returnTo = '../pages/' + page + window.location.search;

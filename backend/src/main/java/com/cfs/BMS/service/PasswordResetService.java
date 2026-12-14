@@ -7,6 +7,7 @@ import com.cfs.BMS.dto.VerifyPasswordResetCodeRequest;
 import com.cfs.BMS.entity.PasswordResetCode;
 import com.cfs.BMS.repository.PasswordResetCodeRepository;
 import com.cfs.BMS.repository.UserRepository;
+import com.cfs.BMS.repository.PortalSessionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
@@ -32,6 +33,7 @@ public class PasswordResetService {
 
     private final UserRepository userRepository;
     private final PasswordResetCodeRepository resetCodeRepository;
+    private final PortalSessionRepository portalSessionRepository;
     private final ObjectProvider<PasswordResetEmailService> emailServiceProvider;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
@@ -110,6 +112,7 @@ public class PasswordResetService {
                 .orElseThrow(PasswordResetService::invalidCode);
         user.setPassword(passwordEncoder.encode(request.newPassword()));
         userRepository.save(user);
+        portalSessionRepository.deleteByUserId(user.getId());
 
         resetCode.setUsed(true);
         resetCode.setVerified(false);

@@ -12,6 +12,8 @@ import com.cfs.BMS.dto.VoteGroupPollRequest;
 import com.cfs.BMS.service.GroupInviteService;
 import com.cfs.BMS.service.GroupMessageService;
 import com.cfs.BMS.service.GroupPollService;
+import com.cfs.BMS.config.PortalAuthInterceptor;
+import com.cfs.BMS.security.PortalPrincipal;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -28,69 +30,85 @@ public class GroupInviteController {
 
     @GetMapping("/api/users/search")
     public ResponseEntity<?> searchUsers(@RequestParam String query,
-                                         @RequestParam(required = false) Long excludeUserId) {
-        return ResponseEntity.ok(groupInviteService.searchUsers(query, excludeUserId));
+            @RequestAttribute(PortalAuthInterceptor.PRINCIPAL_ATTRIBUTE) PortalPrincipal principal) {
+        return ResponseEntity.ok(groupInviteService.searchUsers(query, principal.userId()));
     }
 
     @PostMapping("/api/groups/{groupId}/invite")
     public ResponseEntity<List<GroupInviteResponse>> invite(@PathVariable Long groupId,
-                                                            @RequestBody CreateGroupInvitesRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(groupInviteService.invite(groupId, request));
+            @RequestBody CreateGroupInvitesRequest request,
+            @RequestAttribute(PortalAuthInterceptor.PRINCIPAL_ATTRIBUTE) PortalPrincipal principal) {
+        CreateGroupInvitesRequest owned = request == null ? null
+                : new CreateGroupInvitesRequest(principal.userId(), request.recipientUserIds());
+        return ResponseEntity.status(HttpStatus.CREATED).body(groupInviteService.invite(groupId, owned));
     }
 
     @GetMapping("/api/invites/pending")
-    public ResponseEntity<List<GroupInviteResponse>> pending(@RequestParam Long userId) {
-        return ResponseEntity.ok(groupInviteService.pending(userId));
+    public ResponseEntity<List<GroupInviteResponse>> pending(
+            @RequestAttribute(PortalAuthInterceptor.PRINCIPAL_ATTRIBUTE) PortalPrincipal principal) {
+        return ResponseEntity.ok(groupInviteService.pending(principal.userId()));
     }
 
     @PostMapping("/api/invites/{inviteId}/respond")
     public ResponseEntity<GroupInviteResponse> respond(@PathVariable Long inviteId,
-                                                       @RequestBody RespondGroupInviteRequest request) {
-        return ResponseEntity.ok(groupInviteService.respond(inviteId, request));
+            @RequestBody RespondGroupInviteRequest request,
+            @RequestAttribute(PortalAuthInterceptor.PRINCIPAL_ATTRIBUTE) PortalPrincipal principal) {
+        RespondGroupInviteRequest owned = request == null ? null
+                : new RespondGroupInviteRequest(principal.userId(), request.response());
+        return ResponseEntity.ok(groupInviteService.respond(inviteId, owned));
     }
 
     @GetMapping("/api/groups/{groupCode}/state")
     public ResponseEntity<WatchGroupStateResponse> state(@PathVariable String groupCode,
-                                                         @RequestParam Long userId) {
-        return ResponseEntity.ok(groupMessageService.state(groupCode, userId));
+            @RequestAttribute(PortalAuthInterceptor.PRINCIPAL_ATTRIBUTE) PortalPrincipal principal) {
+        return ResponseEntity.ok(groupMessageService.state(groupCode, principal.userId()));
     }
 
     @GetMapping("/api/groups/{groupCode}/messages")
     public ResponseEntity<List<GroupMessageResponse>> messages(@PathVariable String groupCode,
-                                                               @RequestParam Long userId,
+                                                               @RequestAttribute(PortalAuthInterceptor.PRINCIPAL_ATTRIBUTE) PortalPrincipal principal,
                                                                @RequestParam(required = false) Long afterId) {
-        return ResponseEntity.ok(groupMessageService.messages(groupCode, userId, afterId));
+        return ResponseEntity.ok(groupMessageService.messages(groupCode, principal.userId(), afterId));
     }
 
     @PostMapping("/api/groups/{groupCode}/messages")
     public ResponseEntity<GroupMessageResponse> sendMessage(@PathVariable String groupCode,
-                                                            @RequestBody SendGroupMessageRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(groupMessageService.send(groupCode, request));
+            @RequestBody SendGroupMessageRequest request,
+            @RequestAttribute(PortalAuthInterceptor.PRINCIPAL_ATTRIBUTE) PortalPrincipal principal) {
+        SendGroupMessageRequest owned = request == null ? null
+                : new SendGroupMessageRequest(principal.userId(), request.content());
+        return ResponseEntity.status(HttpStatus.CREATED).body(groupMessageService.send(groupCode, owned));
     }
 
     @PostMapping("/api/groups/{groupCode}/polls")
     public ResponseEntity<GroupPollResponse> createPoll(@PathVariable String groupCode,
-                                                        @RequestBody CreateGroupPollRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(groupPollService.create(groupCode, request));
+            @RequestBody CreateGroupPollRequest request,
+            @RequestAttribute(PortalAuthInterceptor.PRINCIPAL_ATTRIBUTE) PortalPrincipal principal) {
+        CreateGroupPollRequest owned = request == null ? null
+                : new CreateGroupPollRequest(principal.userId(), request.question(), request.options());
+        return ResponseEntity.status(HttpStatus.CREATED).body(groupPollService.create(groupCode, owned));
     }
 
     @GetMapping("/api/groups/{groupCode}/polls")
     public ResponseEntity<List<GroupPollResponse>> polls(@PathVariable String groupCode,
-                                                         @RequestParam Long userId) {
-        return ResponseEntity.ok(groupPollService.list(groupCode, userId));
+            @RequestAttribute(PortalAuthInterceptor.PRINCIPAL_ATTRIBUTE) PortalPrincipal principal) {
+        return ResponseEntity.ok(groupPollService.list(groupCode, principal.userId()));
     }
 
     @PostMapping("/api/groups/{groupCode}/polls/{pollId}/vote")
     public ResponseEntity<GroupPollResponse> vote(@PathVariable String groupCode,
                                                   @PathVariable Long pollId,
-                                                  @RequestBody VoteGroupPollRequest request) {
-        return ResponseEntity.ok(groupPollService.vote(groupCode, pollId, request));
+            @RequestBody VoteGroupPollRequest request,
+            @RequestAttribute(PortalAuthInterceptor.PRINCIPAL_ATTRIBUTE) PortalPrincipal principal) {
+        VoteGroupPollRequest owned = request == null ? null
+                : new VoteGroupPollRequest(principal.userId(), request.optionId());
+        return ResponseEntity.ok(groupPollService.vote(groupCode, pollId, owned));
     }
 
     @PostMapping("/api/groups/{groupCode}/polls/{pollId}/close")
     public ResponseEntity<GroupPollResponse> closePoll(@PathVariable String groupCode,
                                                        @PathVariable Long pollId,
-                                                       @RequestParam Long userId) {
-        return ResponseEntity.ok(groupPollService.close(groupCode, pollId, userId));
+            @RequestAttribute(PortalAuthInterceptor.PRINCIPAL_ATTRIBUTE) PortalPrincipal principal) {
+        return ResponseEntity.ok(groupPollService.close(groupCode, pollId, principal.userId()));
     }
 }

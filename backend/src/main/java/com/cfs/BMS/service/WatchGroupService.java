@@ -21,6 +21,7 @@ import java.util.Locale;
 @RequiredArgsConstructor
 public class WatchGroupService {
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final String GROUP_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     private final WatchGroupRepository watchGroupRepository;
     private final GroupMemberRepository groupMemberRepository;
@@ -67,10 +68,12 @@ public class WatchGroupService {
     }
 
     @Transactional(readOnly = true)
-    public WatchGroupResponse getByCode(String code) {
+    public WatchGroupResponse getByCode(String code, Long userId) {
         String normalizedCode = code == null ? "" : code.trim().toUpperCase(Locale.ROOT);
         WatchGroup group = watchGroupRepository.findByGroupCode(normalizedCode)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Watch Party was not found."));
+        if (userId == null || !groupMemberRepository.existsByGroupIdAndUserId(group.getId(), userId))
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Watch Party was not found.");
         return toResponse(group);
     }
 
@@ -97,7 +100,9 @@ public class WatchGroupService {
 
     private String generateGroupCode() {
         for (int attempt = 0; attempt < 10; attempt++) {
-            String code = "TXF-" + String.format(Locale.ROOT, "%03d", RANDOM.nextInt(1000));
+            StringBuilder codeBuilder = new StringBuilder("TXF-");
+            for (int i = 0; i < 12; i++) codeBuilder.append(GROUP_CODE_ALPHABET.charAt(RANDOM.nextInt(GROUP_CODE_ALPHABET.length())));
+            String code = codeBuilder.toString();
             if (!watchGroupRepository.existsByGroupCode(code)) return code;
         }
         throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,

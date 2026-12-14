@@ -486,7 +486,7 @@
         // ===== INIT =====
         async function init() {
             const user = getLoggedInUser();
-            if (!user || String(user.role || '').toUpperCase() !== 'ADMIN') {
+            if (!user || !['ADMIN', 'SUPER_ADMIN'].includes(String(user.role || '').toUpperCase())) {
                 window.location.replace('admin-login.html');
                 return;
             }

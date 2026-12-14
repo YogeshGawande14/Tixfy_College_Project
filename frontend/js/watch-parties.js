@@ -57,7 +57,7 @@
     event.preventDefault();
     try {
       const movieId = Number($('party-movie').value);
-      const created = await WatchPartyAPI.create({ userId: Number(user.id), movieId, showId: Number($('party-show').value), groupName: $('party-name').value.trim() });
+      const created = await WatchPartyAPI.create({ movieId, showId: Number($('party-show').value), groupName: $('party-name').value.trim() });
       groupCode = created.groupCode;
       history.replaceState(null, '', `watch-parties.html?code=${encodeURIComponent(groupCode)}`);
       await openGroup(groupCode);
@@ -69,7 +69,7 @@
     event.preventDefault();
     const code = $('join-code').value.trim().toUpperCase();
     try {
-      await WatchPartyAPI.join(code, { userId: Number(user.id) });
+      await WatchPartyAPI.join(code, {});
       groupCode = code;
       history.replaceState(null, '', `watch-parties.html?code=${encodeURIComponent(groupCode)}`);
       await openGroup(groupCode);
@@ -80,7 +80,7 @@
   $('refresh-invites').addEventListener('click', loadInvites);
   async function loadInvites() {
     try {
-      const invites = await WatchPartyAPI.pending(user.id);
+      const invites = await WatchPartyAPI.pending();
       $('pending-count').textContent = invites.length;
       $('pending-invites').innerHTML = invites.length ? invites.map(invite => `
         <article class="watch-party-invite" data-invite="${invite.inviteId}">
@@ -94,7 +94,7 @@
 
   async function respondInvite(inviteId, response) {
     try {
-      const invite = await WatchPartyAPI.respondInvite(inviteId, { userId: Number(user.id), response });
+      const invite = await WatchPartyAPI.respondInvite(inviteId, { response });
       await loadInvites();
       if (response === 'ACCEPTED') { groupCode = invite.groupCode; await openGroup(groupCode); }
       notice(response === 'ACCEPTED' ? 'Invite accepted. You joined the chat.' : 'Invite declined.', 'success');
@@ -124,7 +124,7 @@
 
   async function refreshGroup(silent = false) {
     try {
-      groupState = await WatchPartyAPI.getState(groupCode, user.id);
+      groupState = await WatchPartyAPI.getState(groupCode);
       const group = groupState.group;
       $('group-title').textContent = group.groupName;
       $('group-meta').textContent = `${group.movieTitle} · ${group.theaterName} · ${group.showDate} at ${group.showTime}`;
@@ -168,7 +168,7 @@
     event.preventDefault();
     const input = $('chat-message');
     try {
-      const message = await WatchPartyAPI.sendMessage(groupCode, { userId: Number(user.id), content: input.value.trim() });
+      const message = await WatchPartyAPI.sendMessage(groupCode, { content: input.value.trim() });
       input.value = '';
       renderMessages([message]);
     } catch (error) { notice(error.message, 'error'); }
@@ -178,7 +178,7 @@
     event.preventDefault();
     try {
       const seats = $('seat-preference').value.split(',').map(value => value.trim()).filter(Boolean);
-      await WatchPartyAPI.updateRsvp(groupCode, { userId: Number(user.id), rsvpStatus: $('rsvp-status').value, selectedSeats: seats });
+      await WatchPartyAPI.updateRsvp(groupCode, { rsvpStatus: $('rsvp-status').value, selectedSeats: seats });
       await refreshGroup(true);
       notice('Your RSVP and seat preference were saved. Seat preferences do not reserve seats.', 'success');
     } catch (error) { notice(error.message, 'error'); }
@@ -192,7 +192,7 @@
     const query = $('friend-search').value.trim();
     if (query.length < 2) { $('friend-results').innerHTML = '<p class="watch-party-muted">Type at least 2 characters to find users.</p>'; return; }
     try {
-      const friends = await WatchPartyAPI.searchUsers(query, user.id);
+      const friends = await WatchPartyAPI.searchUsers(query);
       $('friend-results').innerHTML = friends.length ? friends.map(friend => `<label class="watch-party-friend"><input type="checkbox" value="${friend.id}" ${selectedFriends.has(Number(friend.id)) ? 'checked' : ''}><span>${escapeHtml(friend.name)}</span></label>`).join('') : '<p class="watch-party-muted">No matching Tixify users.</p>';
       $('friend-results').querySelectorAll('input').forEach(box => box.addEventListener('change', () => {
         const id = Number(box.value);
@@ -203,7 +203,7 @@
   }
   $('send-invites').addEventListener('click', async () => {
     try {
-      await WatchPartyAPI.invite(groupState.group.id, { senderUserId: Number(user.id), recipientUserIds: [...selectedFriends.keys()] });
+      await WatchPartyAPI.invite(groupState.group.id, { recipientUserIds: [...selectedFriends.keys()] });
       selectedFriends.clear();
       $('friend-search').value = '';
       $('friend-results').innerHTML = '<p class="watch-party-muted">Invitations sent.</p>';
@@ -216,7 +216,7 @@
     event.preventDefault();
     try {
       const options = $('poll-options').value.split(',').map(value => value.trim()).filter(Boolean);
-      await WatchPartyAPI.createPoll(groupCode, { userId: Number(user.id), question: $('poll-question').value.trim(), options });
+      await WatchPartyAPI.createPoll(groupCode, { question: $('poll-question').value.trim(), options });
       $('poll-question').value = ''; $('poll-options').value = '';
       await loadPolls(); await refreshGroup(true);
       notice('Poll created.', 'success');
@@ -226,18 +226,18 @@
   async function loadPolls() {
     if (!groupCode) return;
     try {
-      const polls = await WatchPartyAPI.getPolls(groupCode, user.id);
+      const polls = await WatchPartyAPI.getPolls(groupCode);
       const root = $('group-polls');
       root.innerHTML = polls.length ? polls.map(poll => `
         <article class="watch-party-poll" data-poll="${poll.id}"><div class="watch-party-poll-head"><h4>${escapeHtml(poll.question)}</h4><span>${escapeHtml(poll.status)} · ${poll.totalVotes} votes</span></div>
           ${poll.options.map(option => `<button class="watch-party-poll-option${Number(poll.myOptionId) === Number(option.id) ? ' is-voted' : ''}" type="button" data-vote-option="${option.id}" aria-pressed="${Number(poll.myOptionId) === Number(option.id)}" ${poll.status === 'CLOSED' ? 'disabled' : ''}><span>${escapeHtml(option.label)}</span><i style="width:${option.percentage}%"></i><b>${option.votes} · ${option.percentage}%</b></button>`).join('')}
           ${poll.status === 'OPEN' && (Number(poll.createdByUserId) === Number(user.id) || groupState?.members?.some(member => Number(member.userId) === Number(user.id) && member.role === 'HOST')) ? `<button class="btn btn-sm btn-outline" data-close-poll="${poll.id}" type="button">Close poll</button>` : ''}</article>`).join('') : '<p class="watch-party-muted">No polls yet. Ask the group about a showtime.</p>';
       root.querySelectorAll('[data-vote-option]').forEach(button => button.addEventListener('click', async () => {
-        try { await WatchPartyAPI.votePoll(groupCode, button.closest('[data-poll]').dataset.poll, { userId: Number(user.id), optionId: Number(button.dataset.voteOption) }); await loadPolls(); }
+        try { await WatchPartyAPI.votePoll(groupCode, button.closest('[data-poll]').dataset.poll, { optionId: Number(button.dataset.voteOption) }); await loadPolls(); }
         catch (error) { notice(error.message, 'error'); }
       }));
       root.querySelectorAll('[data-close-poll]').forEach(button => button.addEventListener('click', async () => {
-        try { await WatchPartyAPI.closePoll(groupCode, button.dataset.closePoll, user.id); await loadPolls(); }
+        try { await WatchPartyAPI.closePoll(groupCode, button.dataset.closePoll); await loadPolls(); }
         catch (error) { notice(error.message, 'error'); }
       }));
     } catch (error) { $('group-polls').innerHTML = `<p class="watch-party-muted">${escapeHtml(error.message)}</p>`; }

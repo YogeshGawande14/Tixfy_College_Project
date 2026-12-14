@@ -69,7 +69,13 @@ public class PortalSessionService {
 
     public static String normalizeRole(String role) {
         String normalized = role == null ? "" : role.trim().toUpperCase();
-        return "ADMIN".equals(normalized) ? "SUPER_ADMIN" : normalized;
+        return switch (normalized) {
+            case "ADMIN" -> "SUPER_ADMIN";
+            case "CUSTOMER" -> "USER";
+            // The project uses one dedicated owner/manager account per theatre.
+            case "THEATRE_OWNER", "THEATRE_MANAGER" -> "THEATRE_ADMIN";
+            default -> normalized;
+        };
     }
 
     private String newToken() {
