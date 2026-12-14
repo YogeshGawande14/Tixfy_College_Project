@@ -134,7 +134,7 @@
                 emailStatus.classList.toggle('is-sent', result.emailSent === true);
                 emailStatus.textContent = result.emailSent
                     ? `Confirmation email and ticket PDF sent to ${user.email}.`
-                    : 'Email could not be sent. Check that SMTP is enabled and the Gmail App Password is set in IntelliJ.';
+                    : (result.message || 'Email could not be sent. Check the backend email settings.');
                 button.classList.toggle('is-sent', result.emailSent === true);
                 label.textContent = result.emailSent ? 'Email sent' : 'Try again';
             } catch (error) {

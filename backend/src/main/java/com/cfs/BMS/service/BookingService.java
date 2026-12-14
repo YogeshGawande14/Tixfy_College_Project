@@ -107,8 +107,16 @@ public class BookingService {
         }
 
         BookingConfirmationEmailService emailService = emailServiceProvider.getIfAvailable();
-        boolean emailSent = emailService != null && emailService.sendConfirmation(booking, customMessage);
-        return new BookingEmailResponse(emailSent);
+        if (emailService == null) {
+            return new BookingEmailResponse(false, "Email delivery is disabled. Enable it in the backend configuration and restart the application.");
+        }
+        if (!emailService.isConfigured()) {
+            return new BookingEmailResponse(false,
+                    "Email credentials are missing. Set MAIL_USERNAME and MAIL_PASSWORD in the IntelliJ backend run configuration, then restart the backend.");
+        }
+        boolean emailSent = emailService.sendConfirmation(booking, customMessage);
+        return new BookingEmailResponse(emailSent, emailSent ? "Ticket email sent." :
+                "The mail server rejected the send request. Check the Gmail App Password, sender address, and network connection.");
     }
 
     public List<Booking> getBookingByUser(Long userId)
