@@ -45,13 +45,6 @@
 .receipt-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
 .receipt-actions[hidden] { display: none; }
 .receipt-actions .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; }
-.receipt-email-composer { display: grid; gap: .45rem; width: min(100%, 620px); margin: 0 auto .25rem; text-align: left; }
-.receipt-email-composer label { color: #f2f2f5; font-size: .88rem; font-weight: 750; }
-.receipt-email-composer label span { color: #9395a0; font-size: .8rem; font-weight: 500; }
-.receipt-email-composer textarea { width: 100%; min-height: 76px; resize: vertical; padding: .8rem .9rem; border: 1px solid rgba(255,255,255,.13); border-radius: 12px; outline: 0; background: #191a20; color: #f7f7fa; font: inherit; font-size: .88rem; }
-.receipt-email-composer textarea:focus { border-color: rgba(0,229,255,.55); box-shadow: 0 0 0 3px rgba(0,229,255,.08); }
-.receipt-email-composer textarea::placeholder { color: #858792; }
-.receipt-email-composer p { margin: 0; color: #9698a3; font-size: .76rem; }
 .btn-quiet { padding: .6rem 1.2rem; border: 1px solid rgba(255,255,255,.12); border-radius: 8px; color: #eaeaea; background: rgba(255,255,255,.04); font-weight: 650; }
 .btn-quiet:hover { background: rgba(255,255,255,.1); }
 .booking-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .5rem; margin-top: .6rem; }
@@ -96,17 +89,29 @@
 .ticket-status { border-color:#bbf7d0; color:#166534; background:#f0fdf4; }
 .ticket-card.is-cancelled .ticket-status { color:#be123c; background:#fff1f2; border-color:#fecdd3; }
 .ticket-main h2,.ticket-details strong,.ticket-code,.ticket-scan-title,.receipt-error h2 { color:#0f172a; }
-.ticket-venue,.ticket-booked-at,.ticket-scan-copy,.receipt-email-composer p { color:#64748b; }
+.ticket-venue,.ticket-booked-at,.ticket-scan-copy { color:#64748b; }
 .receipt-seat-separator,.ticket-total strong { color:#1d4ed8; }
 .ticket-divider::before,.ticket-divider::after { border-color:#cbd5e1; }
 .ticket-divider span,.ticket-qr-panel::before,.ticket-qr-panel::after { background:#f4f7fb; }
 .ticket-qr-panel { border-color:#cbd5e1; background:#f8fafc; }
 .ticket-scan-title { color:#0f172a; }
-.receipt-email-composer label { color:#334155; }
-.receipt-email-composer label span { color:#64748b; }
-.receipt-email-composer textarea { border-color:#cbd5e1; background:#f8fafc; color:#0f172a; }
-.receipt-email-composer textarea:focus { border-color:#2563eb; box-shadow:0 0 0 3px rgba(37,99,235,.12); }
-.receipt-email-composer textarea::placeholder { color:#64748b; }
 .btn-quiet { border-color:#cbd5e1; color:#334155; background:#fff; }
 .btn-quiet:hover { border-color:#94a3b8; color:#0f172a; background:#f1f5f9; }
 .receipt-spinner { border-color:#dbe3ef; border-top-color:#1d4ed8; }
+
+.receipt-actions { align-items:center; }
+.receipt-action-button { display:inline-flex; align-items:center; justify-content:center; gap:.55rem; min-height:42px; height:42px; width:auto; padding:0 15px; border:1px solid #cbd5e1; border-radius:11px; background:#fff; color:#1e3a8a; font-family:inherit; font-size:.84rem; font-weight:700; line-height:1; cursor:pointer; box-shadow:0 3px 10px rgba(15,23,42,.06); transition:background .2s ease,border-color .2s ease,box-shadow .2s ease,transform .2s ease; }
+.receipt-action-button svg { width:18px; height:18px; flex:0 0 18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.receipt-action-button:hover { transform:translateY(-1px); border-color:#93c5fd; background:#f8fbff; box-shadow:0 6px 15px rgba(37,99,235,.12); }
+.receipt-action-button:focus-visible,.receipt-secondary-link:focus-visible { outline:3px solid rgba(37,99,235,.3); outline-offset:2px; }
+.receipt-action-button:disabled { opacity:.65; cursor:wait; transform:none; }
+.receipt-email-button { border-color:#bfdbfe; color:#1d4ed8; animation:receipt-mail-breathe 4.2s ease-in-out infinite; }
+.receipt-email-icon { animation:receipt-mail-float 4.2s ease-in-out infinite; }
+.receipt-email-button.is-sent { border-color:#bbf7d0; background:#f0fdf4; color:#15803d; animation:none; }
+.receipt-email-button.is-sent .receipt-email-icon { animation:none; }
+@keyframes receipt-mail-float { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-2px); } }
+@keyframes receipt-mail-breathe { 0%,100% { box-shadow:0 3px 10px rgba(15,23,42,.06),0 0 0 0 rgba(37,99,235,0); } 50% { box-shadow:0 4px 13px rgba(37,99,235,.1),0 0 0 4px rgba(37,99,235,.045); } }
+.receipt-secondary-link { display:inline-flex; align-items:center; min-height:38px; padding:0 .75rem; border-radius:9px; color:#475569; font-size:.82rem; font-weight:650; text-decoration:none; transition:color .2s ease,background .2s ease; }
+.receipt-secondary-link:hover { color:#1d4ed8; background:#eff6ff; }
+@media (prefers-reduced-motion: reduce) { .receipt-email-button,.receipt-email-icon { animation:none !important; } }
+@media (max-width:560px) { .receipt-actions { gap:.5rem; } .receipt-action-button { min-height:40px; height:40px; padding:0 11px; font-size:.78rem; } .receipt-secondary-link { font-size:.76rem; } }
