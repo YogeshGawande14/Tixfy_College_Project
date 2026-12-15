@@ -10,6 +10,7 @@
   let refreshTimer = null;
   let pollTimer = null;
   let inviteTimer = null;
+  let groupRefreshInFlight = false;
   let searchTimer = null;
   let friendSearchSequence = 0;
 
@@ -125,8 +126,13 @@
   }
 
   async function refreshGroup(silent = false) {
+    if (!groupCode) return false;
+    if (groupRefreshInFlight) return true;
+    groupRefreshInFlight = true;
+    const requestedCode = groupCode;
     try {
-      groupState = await WatchPartyAPI.getState(groupCode);
+      groupState = await WatchPartyAPI.getState(requestedCode);
+      if (requestedCode !== groupCode) return false;
       const group = groupState.group;
       $('group-title').textContent = group.groupName;
       $('group-meta').textContent = `${group.movieTitle} · ${group.theaterName} · ${group.showDate} at ${group.showTime}`;
@@ -146,7 +152,8 @@
         $('seat-preference').value = me.selectedSeats?.join(', ') || '';
         $('friend-search').closest('.watch-party-invite-box').hidden = me.role !== 'HOST';
       }
-      const newMessages = await WatchPartyAPI.getMessages(groupCode, messageCursor || null);
+      const newMessages = await WatchPartyAPI.getMessages(requestedCode, messageCursor || null);
+      if (requestedCode !== groupCode) return false;
       renderMessages(newMessages);
       const syncStatus = $('watch-party-sync-status');
       syncStatus.querySelector('span').textContent = `Synced ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
@@ -158,6 +165,8 @@
       $('watch-party-sync-status').classList.add('is-error');
       if (!silent) notice(error.message, 'error');
       return false;
+    } finally {
+      groupRefreshInFlight = false;
     }
   }
 

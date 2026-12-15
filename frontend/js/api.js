@@ -176,6 +176,7 @@ const WatchPartyAPI = {
     searchUsers: (query) => apiGet(`/users/search?query=${encodeURIComponent(query)}`),
     invite: (groupId, data) => apiPost(`/groups/${groupId}/invite`, data),
     pendingInvites: () => apiGet('/invites/pending'),
+    pending: () => apiGet('/invites/pending'),
     respondInvite: (inviteId, data) => apiPost(`/invites/${inviteId}/respond`, data),
     getState: (code) => apiGet(`/groups/${encodeURIComponent(code)}/state`),
     getMessages: (code, afterId) => apiGet(`/groups/${encodeURIComponent(code)}/messages${afterId ? `?afterId=${encodeURIComponent(afterId)}` : ''}`),
