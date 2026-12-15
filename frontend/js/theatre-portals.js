@@ -88,7 +88,86 @@
         const dashboard = byId('theatre-manager-dashboard');
         const storedUser = typeof getPortalUser === 'function' ? getPortalUser() : null;
         const storedToken = sessionStorage.getItem('tixify_portal_token');
+        const defaultBookingRules = { maxSeatsPerBooking: 10, minSeatsRequired: 1, allowCrossTierSelection: true, preventSingleSeatGap: true, seatHoldTimeoutSeconds: 600 };
+        let screenBookingRules = { ...defaultBookingRules };
+        let screenBlockedSeats = [];
         const showLoginError = (message) => setError('theatre-manager-login-error', message);
+
+        function addTierEditorRow(tier = {}) {
+            const row = document.createElement('div');
+            row.className = 'screen-tier-row';
+            const color = /^#[0-9a-f]{6}$/i.test(tier.color || '') ? tier.color : '#2563eb';
+            row.innerHTML = `<div class="screen-tier-fields">
+                <label>Section name<input class="screen-tier-name" maxlength="40" value="${escapeHtml(tier.name || '')}" placeholder="Premium" required></label>
+                <label>Rows<input class="screen-tier-rows" value="${escapeHtml((tier.rows || []).join(', '))}" placeholder="A, B" required></label>
+                <label>Seats in each row<input class="screen-tier-seats" type="number" min="1" max="30" value="${escapeHtml(tier.seatsPerRow || 10)}" required></label>
+                <label>Price per seat (₹)<input class="screen-tier-price" type="number" min="1" max="100000" step="0.01" value="${escapeHtml(tier.price ?? '')}" placeholder="250" required></label>
+                <label>Seat color<input class="screen-tier-color" type="color" value="${color}" aria-label="${escapeHtml(tier.name || 'Section')} seat color"></label>
+            </div><button class="btn btn-outline btn-sm screen-tier-remove" type="button" aria-label="Remove price section">Remove</button>`;
+            byId('theatre-screen-tier-editor').appendChild(row);
+            row.querySelectorAll('input').forEach((input) => input.addEventListener('input', syncTierLayout));
+            row.querySelector('.screen-tier-remove').addEventListener('click', () => { row.remove(); syncTierLayout(); });
+            syncTierLayout();
+        }
+
+        function syncTierLayout() {
+            const editor = byId('theatre-screen-tier-editor');
+            const summary = byId('screen-tier-summary');
+            const output = byId('theatre-screen-layout');
+            const cards = [...editor.querySelectorAll('.screen-tier-row')];
+            if (!cards.length) {
+                output.value = '';
+                summary.textContent = 'No custom row prices. The show’s base ticket price will be used.';
+                summary.classList.remove('is-error');
+                return { error: '', count: 0 };
+            }
+            const tiers = [];
+            const usedRows = new Set();
+            let count = 0;
+            let error = '';
+            cards.forEach((card, index) => {
+                const name = card.querySelector('.screen-tier-name').value.trim();
+                const rows = card.querySelector('.screen-tier-rows').value.split(/[\s,]+/).map((value) => value.trim().toUpperCase()).filter(Boolean);
+                const seatsPerRow = Number(card.querySelector('.screen-tier-seats').value);
+                const price = Number(card.querySelector('.screen-tier-price').value);
+                const color = card.querySelector('.screen-tier-color').value;
+                if (!name || !rows.length || !Number.isInteger(seatsPerRow) || seatsPerRow < 1 || seatsPerRow > 30 || !Number.isFinite(price) || price <= 0) error ||= 'Complete each price section with a name, row labels, seat count, and price.';
+                if (rows.some((rowName) => !/^[A-Z]{1,3}$/.test(rowName))) error ||= 'Use row labels made from letters, such as A, B, or AA.';
+                if (rows.some((rowName) => usedRows.has(rowName))) error ||= 'Each screen row can belong to only one price section.';
+                rows.forEach((rowName) => usedRows.add(rowName));
+                count += rows.length * (Number.isInteger(seatsPerRow) ? seatsPerRow : 0);
+                tiers.push({ tierId: `section-${index + 1}`, name, price, color, rows, seatsPerRow, minSeats: 1, maxSeats: 10 });
+            });
+            const capacity = Number(byId('theatre-screen-seats').value);
+            if (capacity && count !== capacity) error ||= `These rows add up to ${count} seats; this screen is set to ${capacity}. Adjust the row sections to match.`;
+            const names = tiers.map((tier) => tier.name.toLocaleLowerCase());
+            if (new Set(names).size !== names.length) error ||= 'Give each price section a different name.';
+            const layout = { tiers, bookingRules: screenBookingRules, blockedSeats: screenBlockedSeats };
+            output.value = JSON.stringify(layout);
+            summary.textContent = error || `${tiers.length} price section${tiers.length === 1 ? '' : 's'} · ${count} seats configured. Prices are checked again at checkout.`;
+            summary.classList.toggle('is-error', Boolean(error));
+            return { error, count };
+        }
+
+        function populateTierEditor(screen) {
+            const editor = byId('theatre-screen-tier-editor');
+            editor.replaceChildren();
+            screenBookingRules = { ...defaultBookingRules };
+            screenBlockedSeats = [];
+            if (!screen?.seatLayoutJson) { syncTierLayout(); return; }
+            try {
+                const layout = JSON.parse(screen.seatLayoutJson);
+                screenBookingRules = { ...defaultBookingRules, ...(layout.bookingRules || {}) };
+                screenBlockedSeats = Array.isArray(layout.blockedSeats) ? layout.blockedSeats : [];
+                (layout.tiers || []).forEach(addTierEditorRow);
+                syncTierLayout();
+            } catch {
+                setError('theatre-screen-error', 'This screen has an unreadable saved layout. Ask the platform administrator to review it before changing row prices.');
+            }
+        }
+
+        byId('add-screen-tier').addEventListener('click', () => addTierEditorRow());
+        byId('theatre-screen-seats').addEventListener('input', syncTierLayout);
 
         async function loadDashboard() {
             const info = await PortalAPI.dashboard();
@@ -154,7 +233,7 @@
                     byId('theatre-screen-id').value = screen.id;
                     byId('theatre-screen-name').value = screen.name || '';
                     byId('theatre-screen-seats').value = screen.totalSeats || '';
-                    byId('theatre-screen-layout').value = screen.seatLayoutJson || '';
+                    populateTierEditor(screen);
                     byId('theatre-screen-seats').readOnly = true;
                     byId('theatre-screen-save').textContent = 'Save screen name';
                     byId('theatre-screen-cancel-edit').hidden = false;
@@ -206,12 +285,9 @@
         byId('theatre-screen-form').addEventListener('submit', async (event) => {
             event.preventDefault();
             setError('theatre-screen-error');
-            const layoutText = byId('theatre-screen-layout').value.trim();
-            let seatLayoutJson = null;
-            if (layoutText) {
-                try { JSON.parse(layoutText); seatLayoutJson = layoutText; }
-                catch { setError('theatre-screen-error', 'Enter a valid JSON seat layout, or leave this field empty.'); return; }
-            }
+            const layout = syncTierLayout();
+            if (layout.error) { setError('theatre-screen-error', layout.error); return; }
+            const seatLayoutJson = byId('theatre-screen-layout').value || null;
             const data = { name: byId('theatre-screen-name').value.trim(), totalSeats: Number(byId('theatre-screen-seats').value), seatLayoutJson };
             try {
                 const id = byId('theatre-screen-id').value;
@@ -226,6 +302,10 @@
             byId('theatre-screen-seats').readOnly = false;
             byId('theatre-screen-save').textContent = 'Add screen';
             byId('theatre-screen-cancel-edit').hidden = true;
+            screenBookingRules = { ...defaultBookingRules };
+            screenBlockedSeats = [];
+            byId('theatre-screen-tier-editor').replaceChildren();
+            syncTierLayout();
         }
         byId('theatre-screen-cancel-edit').addEventListener('click', resetScreenForm);
         byId('theatre-show-form').addEventListener('submit', async (event) => {
