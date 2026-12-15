@@ -72,9 +72,9 @@
                     </div>
                     <button type="button" class="btn btn-outline btn-block" id="send-booking-verification-code">Send verification code</button>
                     <div class="form-group" id="booking-verification-code-group" hidden style="margin-top:.75rem;">
-                        <label for="booking-verification-code">5-digit code</label>
+                        <label for="booking-verification-code">6-digit code</label>
                         <input id="booking-verification-code" type="text" inputmode="numeric" autocomplete="one-time-code"
-                               pattern="[0-9]{5}" maxlength="5" placeholder="Enter the code">
+                               pattern="[0-9]{6}" maxlength="6" placeholder="Enter the code">
                         <button type="button" class="btn btn-primary btn-block" id="verify-booking-contact" style="margin-top:.5rem;">Verify contact</button>
                     </div>
                 </div>
@@ -103,7 +103,7 @@
         </div>
     </div>
 
-    <script src="../js/api.js?v=live-crowd-recommendations"></script>
+    <script src="../js/api.js?v=contact-verification"></script>
     <script src="../js/utils.js?v=auth-nav-20261213"></script>
     <script src="../js/recommendations.js?v=movie-interests"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>

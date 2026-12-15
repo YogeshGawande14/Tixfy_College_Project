@@ -26,7 +26,7 @@ public class ContactVerificationService {
     private static final int RESEND_WAIT_SECONDS = 60;
     private static final int MAX_FAILED_ATTEMPTS = 5;
     private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
-    private static final Pattern CODE_PATTERN = Pattern.compile("^\\d{5}$");
+    private static final Pattern CODE_PATTERN = Pattern.compile("^\\d{6}$");
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final ContactVerificationCodeRepository verificationRepository;
@@ -125,7 +125,7 @@ public class ContactVerificationService {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
                     "Please wait 60 seconds before requesting another code.");
         }
-        String code = String.format(Locale.ROOT, "%05d", RANDOM.nextInt(100_000));
+        String code = String.format(Locale.ROOT, "%06d", RANDOM.nextInt(1_000_000));
         challenge.setChannel(method);
         challenge.setDestination(destination);
         challenge.setUser(challengeOwner);
@@ -141,7 +141,7 @@ public class ContactVerificationService {
                 if (emailService == null || !emailService.isConfigured()
                         || !emailService.sendRegistrationVerificationCode(destination, name, code)) {
                     throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                            "Email delivery is unavailable. Check the email settings in IntelliJ and try again.");
+                            "Couldn't send verification code right now. Please try again shortly.");
                 }
             } else {
                 smsService.sendMessage(destination,

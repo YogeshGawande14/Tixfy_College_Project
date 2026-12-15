@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Register - Tixify</title>
-    <link rel="stylesheet" href="../css/style.css?v=layout-motion-20261214">
+    <link rel="stylesheet" href="../css/style.css?v=signup-polish-20261215">
 </head>
 <body class="page-auth">
 
@@ -19,8 +19,8 @@
 
     <main class="auth-layout">
         <aside class="auth-story"><p class="eyebrow">YOUR MOVIE JOURNEY</p><h1>Make room for more <span>movie nights.</span></h1><p>Create your account to explore the latest films, pick your seats and keep your bookings together.</p><div class="auth-perks"><span>One place for your tickets</span><span>Browse cinemas by city</span><span>Quick and simple booking</span></div></aside><section class="card auth-card">
-            <div class="card-body" style="padding: 2rem;">
-                <h2 style="text-align:center; margin-bottom: 1.5rem; color: var(--white);">Create account</h2>
+            <div class="card-body register-card-body">
+                <h2>Create account</h2>
                 <form id="register-form" onsubmit="handleRegister(event)">
                     <div class="form-group">
                         <label for="name">Full Name</label>
@@ -30,38 +30,40 @@
                         <label for="email">Email</label>
                         <input type="email" id="email" placeholder="you@example.com" autocomplete="email" required>
                     </div>
-                    <fieldset class="form-group" style="border:0;padding:0;margin:0 0 1rem;">
-                        <legend style="font-weight:650;margin-bottom:.55rem;">Verify one contact</legend>
-                        <div style="display:flex;gap:.65rem;flex-wrap:wrap;">
-                            <label class="verification-choice"><input type="radio" name="verification-method" value="EMAIL" checked> Email code</label>
-                            <label class="verification-choice"><input type="radio" name="verification-method" value="PHONE"> Phone code</label>
+                    <fieldset class="form-group register-verification">
+                        <div class="verification-heading">
+                            <legend>Verify via</legend>
+                            <div class="verification-segmented" role="radiogroup" aria-label="Choose verification method">
+                                <label><input type="radio" name="verification-method" value="EMAIL" checked><span>Email OTP</span></label>
+                                <label><input type="radio" name="verification-method" value="PHONE"><span>Phone OTP</span></label>
+                            </div>
                         </div>
-                        <small>One verification is required. Your verified mobile is saved for future bookings.</small>
-                    </div>
+                        <small id="verification-helper">We'll send a 6-digit code to your email.</small>
+                    </fieldset>
                     <div class="form-group" id="register-phone-group" hidden>
                         <label for="phone">Mobile number</label>
                         <input type="tel" id="phone" inputmode="numeric" autocomplete="tel-national"
                                pattern="[6-9][0-9]{9}" maxlength="10" placeholder="10-digit Indian number">
                     </div>
                     <button type="button" class="btn btn-outline btn-block" id="send-verification-code">Send verification code</button>
-                    <p id="verification-status" class="payment-message" role="status" aria-live="polite"></p>
+                    <p id="verification-status" class="register-status" role="status" aria-live="polite" hidden></p>
                     <div class="form-group" id="verification-code-group" hidden>
-                        <label for="verification-code">5-digit verification code</label>
+                        <label for="verification-code">6-digit verification code</label>
                         <input type="text" id="verification-code" inputmode="numeric" autocomplete="one-time-code" required
-                               pattern="[0-9]{5}" maxlength="5" placeholder="Enter the code">
+                               pattern="[0-9]{6}" maxlength="6" placeholder="Enter the code">
                     </div>
                     <div class="form-group">
                         <label for="password">Password</label>
                         <input type="password" id="password" placeholder="At least 8 characters" autocomplete="new-password" minlength="8" required>
                     </div>
-                    <button type="submit" id="create-account-button" class="btn btn-primary btn-block" style="margin-top: 0.5rem;" disabled>Verify and create account</button>
+                    <button type="submit" id="create-account-button" class="btn btn-primary btn-block" disabled>Verify and create account</button>
                 </form>
-                <p style="text-align: center; margin-top: 1rem; color: var(--text-muted); font-size: 0.9rem;">
-                    Already have an account? <a href="login.html" style="color: var(--primary); font-weight:600;">Login</a>
+                <p class="register-login-link">
+                    Already have an account? <a href="login.html">Login</a>
                 </p>
             </div></section></main>
 
-    <script src="../js/api.js"></script>
+    <script src="../js/api.js?v=contact-verification"></script>
     <script src="../js/utils.js?v=auth-nav-20261213"></script>
     <script>
         let sentVerification = null;
@@ -72,6 +74,7 @@
         const verificationCodeGroup = document.getElementById('verification-code-group');
         const verificationCodeInput = document.getElementById('verification-code');
         const verificationStatus = document.getElementById('verification-status');
+        const verificationHelper = document.getElementById('verification-helper');
         const sendVerificationButton = document.getElementById('send-verification-code');
         const createAccountButton = document.getElementById('create-account-button');
 
@@ -85,12 +88,17 @@
             verificationCodeGroup.hidden = true;
             createAccountButton.disabled = true;
             verificationStatus.textContent = message;
+            verificationStatus.hidden = !message;
+            verificationStatus.classList.toggle('is-error', Boolean(message));
         }
 
         verificationMethodInputs.forEach(input => input.addEventListener('change', () => {
             const phoneMode = selectedVerificationMethod() === 'PHONE';
             phoneGroup.hidden = !phoneMode;
             phoneInput.required = phoneMode;
+            verificationHelper.textContent = phoneMode
+                ? 'Your verified mobile is saved for future bookings.'
+                : "We'll send a 6-digit code to your email.";
             clearSentCode('');
         }));
         [emailInput, phoneInput].forEach(input => input.addEventListener('input', () => {
@@ -108,11 +116,15 @@
                 const result = await UserAPI.sendRegistrationVerificationCode(request);
                 sentVerification = request;
                 verificationStatus.textContent = result.message || 'Code sent. Check your inbox or messages.';
+                verificationStatus.hidden = false;
+                verificationStatus.classList.remove('is-error');
                 verificationCodeGroup.hidden = false;
                 createAccountButton.disabled = false;
                 verificationCodeInput.focus();
             } catch (error) {
-                verificationStatus.textContent = error.message || 'Could not send the verification code.';
+                verificationStatus.textContent = "Couldn't send verification code right now. Please try again shortly.";
+                verificationStatus.hidden = false;
+                verificationStatus.classList.add('is-error');
             } finally {
                 sendVerificationButton.disabled = false;
                 sendVerificationButton.textContent = 'Send verification code';
@@ -142,7 +154,11 @@
                 showToast('Account created successfully!', 'success');
                 setTimeout(() => window.location.href = '../index.html', 1000);
             } catch (err) {
-                verificationStatus.textContent = err.message || 'Could not verify your code.';
+                verificationStatus.textContent = /intellij|cannot reach|server settings|network error/i.test(err.message || '')
+                    ? "Couldn't create your account right now. Please try again shortly."
+                    : (err.message || 'Could not verify your code. Please check it and try again.');
+                verificationStatus.hidden = false;
+                verificationStatus.classList.add('is-error');
                 createAccountButton.disabled = false;
                 createAccountButton.textContent = 'Verify and create account';
             }
