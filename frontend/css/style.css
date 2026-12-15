@@ -1777,6 +1777,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .super-admin-governance-panel { display:grid; gap:.85rem; margin:.75rem 0 1rem; }
 .super-admin-governance-panel > .portal-form-hint { margin:0; }
 .governance-form { padding:1rem; border:1px solid #e2e8f0; border-radius:14px; background:#f8fafc; }
+.governance-editor-dialog { max-height:min(88vh,900px); overflow-y:auto; }
+.governance-editor-dialog form { gap:.75rem; }
+.governance-editor-dialog h2 { margin:0 0 .25rem; }
+.governance-optional-details { padding:.75rem .85rem; border:1px solid #e2e8f0; border-radius:11px; background:#fff; }
+.governance-optional-details summary { color:#1d4ed8; font-size:.86rem; font-weight:700; cursor:pointer; }
+.governance-optional-details[open] summary { margin-bottom:.85rem; }
+.governance-full-width { grid-column:1 / -1; }
 .governance-title-row { display:flex; align-items:center; flex-wrap:wrap; gap:.55rem; }
 .governance-title-row h3 { margin:0; }
 .portal-dialog { width:min(480px,calc(100% - 2rem)); padding:0; border:1px solid #dbe4ef; border-radius:18px; background:#fff; color:#0f172a; box-shadow:0 24px 80px rgba(15,23,42,.25); }

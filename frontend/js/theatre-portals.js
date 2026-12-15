@@ -339,12 +339,16 @@
         document.querySelectorAll('[data-super-tab]').forEach((button) => button.addEventListener('click', () => {
             document.querySelectorAll('[data-super-tab]').forEach((tab) => tab.setAttribute('aria-selected', String(tab === button)));
             document.querySelectorAll('[data-super-panel]').forEach((panel) => { panel.hidden = panel.dataset.superPanel !== button.dataset.superTab; });
+            if (button.dataset.superTab === 'movies') renderMovies();
+            if (button.dataset.superTab === 'cities') renderCities();
         }));
         const list = byId('super-admin-theatre-list');
         const filter = byId('super-admin-status-filter');
         const message = byId('super-admin-approval-message');
         const rejectDialog = byId('super-admin-reject-dialog');
         const suspendDialog = byId('super-admin-suspend-dialog');
+        const movieDialog = byId('super-admin-movie-dialog');
+        const cityDialog = byId('super-admin-city-dialog');
         let selectedRejectId = null;
         let selectedSuspension = null;
         byId('super-admin-reject-cancel').addEventListener('click', () => rejectDialog.close());
@@ -396,6 +400,11 @@
         });
 
         const movieForm = byId('super-admin-movie-form');
+        byId('super-admin-add-movie').addEventListener('click', () => {
+            resetMovieForm();
+            movieDialog.showModal();
+            byId('super-admin-movie-title').focus();
+        });
         movieForm.addEventListener('submit', async (event) => {
             event.preventDefault();
             setError('super-admin-movie-error');
@@ -433,8 +442,9 @@
         function resetMovieForm() {
             movieForm.reset();
             byId('super-admin-movie-id').value = '';
-            byId('super-admin-movie-save').textContent = 'Add movie';
-            byId('super-admin-movie-cancel').hidden = true;
+            byId('super-admin-movie-form-title').textContent = 'Add movie';
+            byId('super-admin-movie-save').textContent = 'Save movie';
+            if (movieDialog.open) movieDialog.close();
         }
         byId('super-admin-movie-cancel').addEventListener('click', resetMovieForm);
 
@@ -467,9 +477,10 @@
                     byId('super-admin-movie-trailer').value = movie.trailerUrl || '';
                     byId('super-admin-movie-cast').value = movie.castCrewJson || '';
                     byId('super-admin-movie-description').value = movie.description || '';
-                    byId('super-admin-movie-save').textContent = 'Save movie changes';
-                    byId('super-admin-movie-cancel').hidden = false;
-                    movieForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    byId('super-admin-movie-form-title').textContent = 'Edit movie';
+                    byId('super-admin-movie-save').textContent = 'Save changes';
+                    movieDialog.showModal();
+                    byId('super-admin-movie-title').focus();
                 }));
                 movieList.querySelectorAll('[data-suspend-movie]').forEach((button) => button.addEventListener('click', () => {
                     const movie = movies.find((item) => String(item.id) === button.dataset.suspendMovie);
@@ -484,6 +495,13 @@
         }
 
         const cityForm = byId('super-admin-city-form');
+        byId('super-admin-add-city').addEventListener('click', () => {
+            cityForm.reset();
+            setError('super-admin-city-error');
+            cityDialog.showModal();
+            byId('super-admin-city-name').focus();
+        });
+        byId('super-admin-city-cancel').addEventListener('click', () => cityDialog.close());
         cityForm.addEventListener('submit', async (event) => {
             event.preventDefault();
             setError('super-admin-city-error');
@@ -491,6 +509,7 @@
             try {
                 await CityAPI.add({ name: byId('super-admin-city-name').value.trim(), state: byId('super-admin-city-state').value.trim() });
                 cityForm.reset();
+                cityDialog.close();
                 await renderCities();
             } catch (error) { setError('super-admin-city-error', errorText(error)); }
         });
@@ -563,13 +582,7 @@
         byId('super-admin-refresh').addEventListener('click', render);
         byId('super-admin-movie-refresh').addEventListener('click', renderMovies);
         byId('super-admin-city-refresh').addEventListener('click', renderCities);
-        document.querySelectorAll('[data-super-tab]').forEach((button) => button.addEventListener('click', () => {
-            if (button.dataset.superTab === 'movies') renderMovies();
-            if (button.dataset.superTab === 'cities') renderCities();
-        }));
         render();
-        renderMovies();
-        renderCities();
     }
 
     document.addEventListener('DOMContentLoaded', () => {
