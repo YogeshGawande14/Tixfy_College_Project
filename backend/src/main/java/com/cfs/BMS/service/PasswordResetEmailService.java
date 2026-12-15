@@ -64,7 +64,7 @@ public class PasswordResetEmailService {
             helper.setTo(email);
             helper.setSubject("Verify your Tixify account");
             helper.setText("Hi " + name + ",\n\n"
-                    + "Your Tixify verification code is: " + code + "\n\n"
+                    + "Your 6-digit Tixify verification code is: " + code + "\n\n"
                     + "This code expires in 10 minutes and can be used once. "
                     + "If you did not request this code, you can ignore this email.");
             mailSender.send(message);

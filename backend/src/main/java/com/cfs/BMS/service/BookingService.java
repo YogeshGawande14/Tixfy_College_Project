@@ -43,7 +43,7 @@ public class BookingService {
     public Booking getBookingById(Long id)
     {
         return bookingRepository.findById(id)
-                .orElseThrow(()->new RuntimeException("Booking not found with id: "+id));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found."));
 
     }
 
@@ -108,15 +108,15 @@ public class BookingService {
 
         BookingConfirmationEmailService emailService = emailServiceProvider.getIfAvailable();
         if (emailService == null) {
-            return new BookingEmailResponse(false, "Email delivery is disabled. Enable it in the backend configuration and restart the application.");
+            return new BookingEmailResponse(false, "Ticket email is temporarily unavailable. Please try again later.");
         }
         if (!emailService.isConfigured()) {
             return new BookingEmailResponse(false,
-                    "Email credentials are missing. Set MAIL_USERNAME and MAIL_PASSWORD in the IntelliJ backend run configuration, then restart the backend.");
+                    "Ticket email is temporarily unavailable. Please try again later.");
         }
         boolean emailSent = emailService.sendConfirmation(booking, customMessage);
         return new BookingEmailResponse(emailSent, emailSent ? "Ticket email sent." :
-                "The mail server rejected the send request. Check the Gmail App Password, sender address, and network connection.");
+                "Could not send your ticket email right now. Please try again shortly.");
     }
 
     public List<Booking> getBookingByUser(Long userId)

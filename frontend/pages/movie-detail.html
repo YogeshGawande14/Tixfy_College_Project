@@ -61,9 +61,9 @@
                 <p id="booking-contact-status" class="payment-message" role="status" aria-live="polite"></p>
                 <div id="booking-contact-verification" hidden>
                     <label>Verify one contact once to continue</label>
-                    <div style="display:flex;gap:.8rem;flex-wrap:wrap;margin:.5rem 0 .75rem;">
-                        <label><input type="radio" name="booking-verification-method" value="EMAIL" checked> Email</label>
-                        <label><input type="radio" name="booking-verification-method" value="PHONE"> Phone</label>
+                    <div class="booking-verification-options" role="radiogroup" aria-label="Choose one contact to verify">
+                        <label><input type="radio" name="booking-verification-method" value="EMAIL" checked><span>Email OTP</span></label>
+                        <label><input type="radio" name="booking-verification-method" value="PHONE"><span>Phone OTP</span></label>
                     </div>
                     <div class="form-group" id="booking-verification-phone-group" hidden>
                         <label for="booking-verification-phone">Mobile number</label>
@@ -146,8 +146,8 @@
                         <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:1rem;">
                             ${movie.genre ? `<span class="badge badge-genre">${movie.genre}</span>` : ''}
                             ${movie.language ? `<span class="badge badge-lang">${movie.language}</span>` : ''}
-                            ${movie.rating ? `<span class="badge badge-rating">⭐ ${movie.rating}</span>` : ''}
-                            ${movie.durationMinutes ? `<span class="badge" style="background:rgba(255,255,255,0.1);color:var(--text-muted);">⏱ ${movie.durationMinutes} min</span>` : ''}
+${movie.rating ? `<span class="badge badge-rating">Rated ${movie.rating}</span>` : ''}
+${movie.durationMinutes ? `<span class="badge">${movie.durationMinutes} min</span>` : ''}
                         </div>
                         <p style="color:var(--text-muted); line-height:1.8; margin-bottom:1rem;">${movie.description || 'No description available.'}</p>
                         ${movie.releaseDate ? `<p style="color:var(--text-muted); font-size:0.9rem;">Release date: ${movie.releaseDate}</p>` : ''}
@@ -216,7 +216,7 @@
                 section.hidden = picks.length === 0;
                 grid.innerHTML = picks.map(item => `
                     <a href="movie-detail.html?id=${encodeURIComponent(item.id)}" class="card movie-card">
-                        <div class="movie-card-poster">${item.posterUrl ? `<img src="${escapeHtml(item.posterUrl)}" alt="${escapeHtml(item.title)} poster" loading="lazy">` : '<span class="poster-placeholder" aria-hidden="true">✦</span>'}</div>
+                        <div class="movie-card-poster">${item.posterUrl ? `<img src="${escapeHtml(item.posterUrl)}" alt="${escapeHtml(item.title)} poster" loading="lazy">` : '<span class="poster-placeholder" aria-hidden="true">Poster unavailable</span>'}</div>
                         <div class="card-body movie-card-body"><h3>${escapeHtml(item.title)}</h3><div class="movie-card-badges">${item.genre ? `<span class="badge badge-genre">${escapeHtml(item.genre)}</span>` : ''}${item.language ? `<span class="badge badge-lang">${escapeHtml(item.language)}</span>` : ''}</div></div>
                     </a>`).join('');
                 grid.querySelectorAll('img').forEach(image => image.addEventListener('error', () => {
@@ -299,11 +299,20 @@
         }
 
         async function selectShow(show) {
-            const user = getLoggedInUser();
+            let user = getLoggedInUser();
             if (!user) {
                 showToast('Please login to book tickets', 'error');
                 setTimeout(() => window.location.href = 'login.html', 1000);
                 return;
+            }
+            if (!user.emailVerified && !user.phoneVerified) {
+                try {
+                    const account = await UserAPI.getById(user.id);
+                    setLoggedInUser({ ...user, ...account });
+                    user = getLoggedInUser();
+                } catch (error) {
+                    console.warn('Could not refresh account contact status:', error.message);
+                }
             }
             currentShow = show;
             selectedSeatIds = [];
@@ -568,6 +577,7 @@
             status.textContent = verified
                 ? (user.phoneVerified ? 'Mobile verified. Booking SMS will be sent to your saved number.' : 'Email verified. Your tickets are saved to your account.')
                 : 'Verify your email or mobile once to enable booking.';
+            status.classList.remove('is-error');
             hint.textContent = verified
                 ? 'Your verified contact is saved to your account for future bookings.'
                 : 'Only one contact needs verification. Your choice is saved to your account.';
@@ -586,6 +596,7 @@
             document.getElementById('booking-verification-code-group').hidden = true;
             document.getElementById('booking-verification-code').value = '';
             document.getElementById('booking-contact-status').textContent = '';
+            document.getElementById('booking-contact-status').classList.remove('is-error');
             pendingBookingVerification = null;
         }));
 
@@ -602,9 +613,11 @@
                 pendingBookingVerification = request;
                 document.getElementById('booking-verification-code-group').hidden = false;
                 status.textContent = result.message || 'Verification code sent.';
+                status.classList.remove('is-error');
                 document.getElementById('booking-verification-code').focus();
             } catch (error) {
                 status.textContent = error.message || 'Could not send a verification code.';
+                status.classList.add('is-error');
             } finally {
                 button.disabled = false;
             }
@@ -625,8 +638,10 @@
                 pendingBookingVerification = null;
                 setupBookingContact();
                 status.textContent = result.message || 'Contact verified.';
+                status.classList.remove('is-error');
             } catch (error) {
                 status.textContent = error.message || 'The code could not be verified.';
+                status.classList.add('is-error');
             } finally {
                 button.disabled = false;
             }

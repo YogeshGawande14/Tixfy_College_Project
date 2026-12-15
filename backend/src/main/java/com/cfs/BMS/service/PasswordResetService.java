@@ -42,7 +42,7 @@ public class PasswordResetService {
         PasswordResetEmailService emailService = emailServiceProvider.getIfAvailable();
         if (emailService == null || !emailService.isConfigured()) {
             return new PasswordResetResponse(
-                    "Email is not configured. Add MAIL_USERNAME and MAIL_PASSWORD to the IntelliJ backend run configuration, then restart the backend.",
+                    "Password reset is temporarily unavailable. Please try again later.",
                     false);
         }
 
@@ -86,6 +86,10 @@ public class PasswordResetService {
 
         resetCode.setVerified(true);
         resetCodeRepository.save(resetCode);
+        userRepository.findByEmail(email).ifPresent(user -> {
+            user.setEmailVerified(true);
+            userRepository.save(user);
+        });
         return new PasswordResetResponse("Code verified. You can choose a new password.", true);
     }
 

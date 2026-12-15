@@ -109,7 +109,7 @@ public class PaymentService {
             return new CreatePaymentOrderResponse(orderId, amountPaise, "INR", keyId, booking.getId());
         } catch (RazorpayException | RuntimeException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
-                    "Could not create a Razorpay test order. Check your Test Mode keys and backend log.", ex);
+                    "Could not start checkout. Please try again shortly.", ex);
         }
     }
 
@@ -200,7 +200,7 @@ public class PaymentService {
     private void ensureConfigured() {
         if (blank(keyId) || blank(keySecret))
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in the IntelliJ run configuration.");
+                    "Checkout is temporarily unavailable. Please try again later.");
         if (!keyId.startsWith("rzp_test_"))
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "Test Mode only: configure a Razorpay key beginning with rzp_test_.");

@@ -67,7 +67,6 @@ const TixifyCityPicker = {
             nameNode.textContent = name;
             const check = document.createElement('span');
             check.className = 'tixify-city-check';
-            check.textContent = '✓';
             option.append(nameNode, check);
             option.addEventListener('click', () => {
                 label.textContent = city?.name || allLabel;

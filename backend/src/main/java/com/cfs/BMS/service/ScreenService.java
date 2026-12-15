@@ -7,6 +7,8 @@ import com.cfs.BMS.entity.Theater;
 import com.cfs.BMS.repository.ScreenRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -36,7 +38,7 @@ public class ScreenService {
     public Screen getScreenById(Long id)
     {
         return screenRepository.findById(id)
-                .orElseThrow(()->new RuntimeException("Screen not found with id: "+id));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Screen not found."));
 
     }
 

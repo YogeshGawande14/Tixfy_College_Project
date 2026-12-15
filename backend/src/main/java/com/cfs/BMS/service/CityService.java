@@ -35,6 +35,6 @@ public class CityService {
     public City getCityById(Long id)
     {
         return cityRepository.findById(id)
-                .orElseThrow(()->new RuntimeException("City not found with id: "+id));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "City not found."));
     }
 }

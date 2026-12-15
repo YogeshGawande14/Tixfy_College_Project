@@ -154,9 +154,7 @@
                 showToast('Account created successfully!', 'success');
                 setTimeout(() => window.location.href = '../index.html', 1000);
             } catch (err) {
-                verificationStatus.textContent = /intellij|cannot reach|server settings|network error/i.test(err.message || '')
-                    ? "Couldn't create your account right now. Please try again shortly."
-                    : (err.message || 'Could not verify your code. Please check it and try again.');
+                verificationStatus.textContent = err.message || 'Could not verify your code. Please check it and try again.';
                 verificationStatus.hidden = false;
                 verificationStatus.classList.add('is-error');
                 createAccountButton.disabled = false;

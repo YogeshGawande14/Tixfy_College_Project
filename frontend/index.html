@@ -83,7 +83,7 @@
 
     <!-- MOVIES SECTION -->
     <div class="container">
-      <div class="home-section-heading"><div><p class="eyebrow">ON THE BIG SCREEN</p><h2 class="section-title" id="home-movies-title">Now showing</h2></div><a class="home-see-all" href="pages/movies.html">Explore all movies <span aria-hidden="true">↗</span></a></div>
+<div class="home-section-heading"><div><p class="eyebrow">ON THE BIG SCREEN</p><h2 class="section-title" id="home-movies-title">Now showing</h2></div><a class="home-see-all" href="pages/movies.html">Explore all movies</a></div>
       <div class="home-language-filters" id="home-language-filters" aria-label="Filter by language"></div>
       <div class="grid grid-4" id="movies-grid"></div>
     </div>
@@ -166,7 +166,7 @@
             allOption.setAttribute("aria-selected", "false");
             allOption.dataset.allCities = "true";
             allOption.dataset.cityName = "all maharashtra";
-            allOption.innerHTML = '<span>All Maharashtra</span><span class="home-city-option-check" aria-hidden="true">✓</span>';
+            allOption.innerHTML = '<span>All Maharashtra</span><span class="home-city-option-check" aria-hidden="true"></span>';
             allOption.addEventListener("click", () => chooseCity(null, true));
             options.append(allOption);
             cities.forEach((city) => {
@@ -181,7 +181,6 @@
               const check = document.createElement("span");
               check.className = "home-city-option-check";
               check.setAttribute("aria-hidden", "true");
-              check.textContent = "✓";
               option.append(name, check);
               option.addEventListener("click", () => chooseCity(city, true));
               option.addEventListener("keydown", (event) => {
@@ -257,7 +256,7 @@
               <span class="featured-image-shade"></span><span class="featured-live-tag"><i></i> NOW SHOWING</span>
             </div>
           </a>
-          <div class="featured-copy"><div><span class="featured-kicker">TONIGHT’S PICK</span><h2>${escapeHtml(movie.title)}</h2><p>${escapeHtml([movie.genre, movie.language].filter(Boolean).join(" · ") || "A story worth seeing on the big screen")}</p></div><a class="featured-arrow" href="pages/movie-detail.html?id=${encodeURIComponent(movie.id)}" aria-label="Book ${escapeHtml(movie.title)}">↗</a></div>`;
+<div class="featured-copy"><div><span class="featured-kicker">TONIGHT’S PICK</span><h2>${escapeHtml(movie.title)}</h2><p>${escapeHtml([movie.genre, movie.language].filter(Boolean).join(" · ") || "A story worth seeing on the big screen")}</p></div><a class="featured-arrow" href="pages/movie-detail.html?id=${encodeURIComponent(movie.id)}" aria-label="Book ${escapeHtml(movie.title)}">View</a></div>`;
       }
 
       function renderMovies(movies) {
@@ -270,13 +269,13 @@
           .map(
             (m) => `
                 <a href="pages/movie-detail.html?id=${encodeURIComponent(m.id)}" class="card movie-card">
-                    <div class="movie-card-poster">${m.posterUrl ? `<img src="${escapeHtml(m.posterUrl)}" alt="${escapeHtml(m.title)} poster" loading="lazy">` : '<span class="poster-placeholder" aria-hidden="true">✦</span>'}<span class="movie-card-overlay"><span>View film</span></span></div>
+                    <div class="movie-card-poster">${m.posterUrl ? `<img src="${escapeHtml(m.posterUrl)}" alt="${escapeHtml(m.title)} poster" loading="lazy">` : '<span class="poster-placeholder" aria-hidden="true">Poster unavailable</span>'}<span class="movie-card-overlay"><span>View film</span></span></div>
                     <div class="card-body movie-card-body">
-                        <div class="movie-card-heading"><h3>${escapeHtml(m.title)}</h3>${m.rating ? `<span class="movie-rating">★ ${escapeHtml(m.rating)}</span>` : ""}</div>
+                        <div class="movie-card-heading"><h3>${escapeHtml(m.title)}</h3>${m.rating ? `<span class="movie-rating">Rated ${escapeHtml(m.rating)}</span>` : ""}</div>
                         <p class="movie-card-description">${escapeHtml(m.description || "Discover this film at a cinema near you.")}</p>
                         <div class="movie-card-badges">${m.genre ? `<span class="badge badge-genre">${escapeHtml(m.genre)}</span>` : ""}${m.language ? `<span class="badge badge-lang">${escapeHtml(m.language)}</span>` : ""}</div>
                     </div>
-                    <div class="card-footer movie-card-footer"><span>${m.durationMinutes ? `${escapeHtml(m.durationMinutes)} min` : "Now showing"}</span><span class="movie-card-cta">Book tickets <b>→</b></span></div>
+                    <div class="card-footer movie-card-footer"><span>${m.durationMinutes ? `${escapeHtml(m.durationMinutes)} min` : "Now showing"}</span><span class="movie-card-cta">Book tickets</span></div>
                 </a>
             `,
           )
@@ -370,13 +369,13 @@ renderInterestPicker(allMovies);
         const languages = [...new Set(movies.map((movie) => languageKey(movie.language)).filter(Boolean))].sort((a, b) => a.localeCompare(b));
         root.innerHTML = languages.filter((language) => movies.filter((movie) => languageKey(movie.language) === language).length > 1).map((language) => {
           const group = movies.filter((movie) => languageKey(movie.language) === language);
-          return `<section class="home-language-row"><div class="home-section-heading"><div><p class="eyebrow">DISCOVER BY LANGUAGE</p><h2>${escapeHtml(languageLabel(language))} movies</h2></div><a class="home-see-all" href="pages/movies.html?language=${encodeURIComponent(languageLabel(language))}">See all <span aria-hidden="true">↗</span></a></div><div class="home-poster-rail">${group.map((movie) => movieCardMarkup(movie)).join("")}</div></section>`;
+return `<section class="home-language-row"><div class="home-section-heading"><div><p class="eyebrow">DISCOVER BY LANGUAGE</p><h2>${escapeHtml(languageLabel(language))} movies</h2></div><a class="home-see-all" href="pages/movies.html?language=${encodeURIComponent(languageLabel(language))}">See all</a></div><div class="home-poster-rail">${group.map((movie) => movieCardMarkup(movie)).join("")}</div></section>`;
         }).join("");
         bindPosterFallbacks(root);
       }
 
       function movieCardMarkup(m) {
-        return `<a href="pages/movie-detail.html?id=${encodeURIComponent(m.id)}" class="card movie-card"><div class="movie-card-poster">${m.posterUrl ? `<img src="${escapeHtml(m.posterUrl)}" alt="${escapeHtml(m.title)} poster" loading="lazy">` : '<span class="poster-placeholder" aria-hidden="true">✦</span>'}<span class="movie-card-overlay"><span>View film</span></span></div><div class="card-body movie-card-body"><div class="movie-card-heading"><h3>${escapeHtml(m.title)}</h3>${m.rating ? `<span class="movie-rating">★ ${escapeHtml(m.rating)}</span>` : ""}</div><div class="movie-card-badges">${m.genre ? `<span class="badge badge-genre">${escapeHtml(m.genre)}</span>` : ""}<span class="badge badge-lang">${escapeHtml(m.language || "Film")}</span></div></div><div class="card-footer movie-card-footer"><span>${m.durationMinutes ? `${escapeHtml(m.durationMinutes)} min` : "Now showing"}</span><span class="movie-card-cta">Book tickets <b>→</b></span></div></a>`;
+        return `<a href="pages/movie-detail.html?id=${encodeURIComponent(m.id)}" class="card movie-card"><div class="movie-card-poster">${m.posterUrl ? `<img src="${escapeHtml(m.posterUrl)}" alt="${escapeHtml(m.title)} poster" loading="lazy">` : '<span class="poster-placeholder">Poster unavailable</span>'}<span class="movie-card-overlay"><span>View film</span></span></div><div class="card-body movie-card-body"><div class="movie-card-heading"><h3>${escapeHtml(m.title)}</h3>${m.rating ? `<span class="movie-rating">Rated ${escapeHtml(m.rating)}</span>` : ""}</div><div class="movie-card-badges">${m.genre ? `<span class="badge badge-genre">${escapeHtml(m.genre)}</span>` : ""}<span class="badge badge-lang">${escapeHtml(m.language || "Film")}</span></div></div><div class="card-footer movie-card-footer"><span>${m.durationMinutes ? `${escapeHtml(m.durationMinutes)} min` : "Now showing"}</span><span class="movie-card-cta">Book tickets</span></div></a>`;
       }
 
       function bindPosterFallbacks(root) {
@@ -394,7 +393,7 @@ renderInterestPicker(allMovies);
         spotlightIndex %= spotlightMovies.length;
         const movie = spotlightMovies[spotlightIndex % spotlightMovies.length];
         const imageMarkup = movie.posterUrl ? `<img src="${escapeHtml(movie.posterUrl)}" alt="" aria-hidden="true">` : "";
-        root.innerHTML = `<div class="spotlight-backdrop">${imageMarkup}</div><div class="spotlight-content"><span class="spotlight-tag"><i></i> TIXIFY SPOTLIGHT</span><p class="eyebrow">${escapeHtml(selectedCity?.name || "YOUR CITY")} · ${escapeHtml(movie.language || "CINEMA")}</p><h2>${escapeHtml(movie.title)}</h2><p>${escapeHtml(movie.description || "Discover this story on the big screen.")}</p><a class="btn btn-primary" href="pages/movie-detail.html?id=${encodeURIComponent(movie.id)}">${noCityShowtimes ? "Explore movie" : "View showtimes"} <span aria-hidden="true">→</span></a></div><div class="spotlight-controls"><button type="button" class="spotlight-arrow" data-step="-1" aria-label="Previous spotlight">‹</button><span>${String(spotlightIndex + 1).padStart(2, "0")} / ${String(spotlightMovies.length).padStart(2, "0")}</span><button type="button" class="spotlight-arrow" data-step="1" aria-label="Next spotlight">›</button></div>`;
+        root.innerHTML = `<div class="spotlight-backdrop">${imageMarkup}</div><div class="spotlight-content"><span class="spotlight-tag"><i></i> TIXIFY SPOTLIGHT</span><p class="eyebrow">${escapeHtml(selectedCity?.name || "YOUR CITY")} · ${escapeHtml(movie.language || "CINEMA")}</p><h2>${escapeHtml(movie.title)}</h2><p>${escapeHtml(movie.description || "See movie details and available showtimes.")}</p><a class="btn btn-primary" href="pages/movie-detail.html?id=${encodeURIComponent(movie.id)}">${noCityShowtimes ? "Explore movie" : "View showtimes"} <span aria-hidden="true">→</span></a></div><div class="spotlight-controls"><button type="button" class="spotlight-arrow" data-step="-1" aria-label="Previous spotlight">‹</button><span>${String(spotlightIndex + 1).padStart(2, "0")} / ${String(spotlightMovies.length).padStart(2, "0")}</span><button type="button" class="spotlight-arrow" data-step="1" aria-label="Next spotlight">›</button></div>`;
         root.querySelectorAll("[data-step]").forEach((button) => button.addEventListener("click", () => {
           spotlightIndex = (spotlightIndex + Number(button.dataset.step) + spotlightMovies.length) % spotlightMovies.length;
           renderSpotlight(spotlightMovies, noCityShowtimes);
@@ -445,9 +444,9 @@ renderInterestPicker(allMovies);
           .slice(0, 5);
         list.innerHTML = matches.length ? matches.map((movie, index) => `
           <a class="home-search-result" role="option" aria-selected="false" id="home-search-option-${index}" href="pages/movie-detail.html?id=${encodeURIComponent(movie.id)}">
-            <span class="home-search-poster">${movie.posterUrl ? `<img src="${escapeHtml(movie.posterUrl)}" alt="" loading="lazy">` : '<span aria-hidden="true">✦</span>'}</span>
+            <span class="home-search-poster">${movie.posterUrl ? `<img src="${escapeHtml(movie.posterUrl)}" alt="" loading="lazy">` : '<span aria-hidden="true">Poster</span>'}</span>
             <span class="home-search-result-copy"><strong>${escapeHtml(movie.title)}</strong><small>${escapeHtml([movie.genre, movie.language].filter(Boolean).join(" · ") || "Movie")}</small></span>
-            <span class="home-search-result-arrow" aria-hidden="true">↗</span>
+<span class="home-search-result-arrow" aria-hidden="true">View</span>
           </a>`).join("") : `<div class="home-search-no-results">No matches yet. Press Enter to search the full catalogue.</div>`;
         if (matches.length) list.insertAdjacentHTML("beforeend", `<a class="home-search-all" href="pages/movies.html?search=${encodeURIComponent(input.value.trim())}">See all results for “${escapeHtml(input.value.trim())}” <span aria-hidden="true">→</span></a>`);
         list.hidden = false;

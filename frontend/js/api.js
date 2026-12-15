@@ -12,7 +12,7 @@ async function apiFetch(url, options) {
         if (token) headers.set('Authorization', `Bearer ${token}`);
         return await fetch(url, { ...request, headers });
     } catch (error) {
-        throw new Error(`Cannot reach the Tixify API at ${API}. Make sure the Spring Boot app is running in IntelliJ and try again.`);
+        throw new Error('Tixify is temporarily unavailable. Please try again shortly.');
     }
 }
 

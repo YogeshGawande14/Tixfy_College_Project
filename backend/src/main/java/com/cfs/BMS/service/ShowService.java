@@ -86,7 +86,7 @@ public class ShowService {
 
     public Show getShowById(Long id) {
         Show show = showRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Show not found with id: " + id));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Show not found."));
         if (!isTheatreActive(show))
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Show not found");
         return show;

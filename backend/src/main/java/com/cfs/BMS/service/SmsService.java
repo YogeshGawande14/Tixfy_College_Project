@@ -58,7 +58,7 @@ public class SmsService {
         String normalizedPhone = IndianPhoneNumber.normalize(phone);
         if (apiKey == null || apiKey.isBlank()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "Set FAST2SMS_API_KEY in the IntelliJ run configuration to enable SMS.");
+                    "Mobile messages are temporarily unavailable. Please try again later.");
         }
         if (message == null || message.isBlank() || message.length() > 500) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "SMS message must contain 1 to 500 characters.");
@@ -73,14 +73,14 @@ public class SmsService {
                     .body(String.class);
             if (response == null || response.isBlank()) {
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
-                        "Fast2SMS returned an empty response; check the backend log before retrying.");
+                        "Could not send the mobile message right now. Please try again shortly.");
             }
             JSONObject result;
             try {
                 result = new JSONObject(response);
             } catch (RuntimeException exception) {
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
-                        "Fast2SMS returned an unreadable response; check the backend log before retrying.");
+                        "Could not send the mobile message right now. Please try again shortly.");
             }
             if (!result.optBoolean("return", false)) {
                 String reason = result.optString("message", "Fast2SMS did not accept the SMS request.");

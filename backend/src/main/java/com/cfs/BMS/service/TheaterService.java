@@ -76,7 +76,7 @@ public class TheaterService {
     public Theater getTheaterById(Long id)
     {
         Theater theater = theaterRepository.findById(id)
-                .orElseThrow(()->new RuntimeException("Theater not found with id: "+id));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Theatre not found."));
         if (theater.getStatus() != TheaterStatus.ACTIVE)
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Theatre not found");
         return theater;

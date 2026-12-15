@@ -33,7 +33,7 @@ public class MovieService {
     public Movie getMovieById(Long id)
     {
         return movieRepository.findById(id)
-                .orElseThrow(()->new RuntimeException("Movie not found with id: "+id));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Movie not found."));
 
     }
 

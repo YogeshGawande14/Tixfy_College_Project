@@ -62,7 +62,7 @@ public class UserService {
     public synchronized User registerFirstAdmin(UserRequest request) {
         validateCredentials(request);
         if (!isAdminSetupAvailable()) {
-            throw new RuntimeException("An admin account is already set up.");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "An admin account is already set up.");
         }
 
         String email = normalizeEmail(request.getEmail());
@@ -70,7 +70,7 @@ public class UserService {
         if (existingUser.isPresent()) {
             User account = existingUser.get();
             if (!passwordMatches(request.getPassword(), account.getPassword())) {
-                throw new RuntimeException("The existing account password is incorrect.");
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "The existing account password is incorrect.");
             }
             account.setPassword(encodeIfNeeded(account.getPassword()));
             account.setRole("SUPER_ADMIN");
@@ -114,12 +114,12 @@ public class UserService {
     public User login(LoginRequest request) {
         if (request == null || request.getEmail() == null || request.getEmail().isBlank()
                 || request.getPassword() == null || request.getPassword().isBlank()) {
-            throw new RuntimeException("Email and password are required.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email and password are required.");
         }
         User user = userRepository.findByEmail(normalizeEmail(request.getEmail()))
-                .orElseThrow(() -> new RuntimeException("Invalid email or password."));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password."));
         if (!passwordMatches(request.getPassword(), user.getPassword())) {
-            throw new RuntimeException("Invalid email or password.");
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password.");
         }
         String upgradedPassword = encodeIfNeeded(user.getPassword());
         if (!upgradedPassword.equals(user.getPassword())) {
@@ -135,14 +135,14 @@ public class UserService {
 
     public User getUserById(Long id) {
         return userRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("User not found with id: " + id));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found."));
     }
 
     private void validateCredentials(UserRequest request) {
         if (request == null || request.getName() == null || request.getName().isBlank()
                 || request.getEmail() == null || request.getEmail().isBlank()
                 || request.getPassword() == null || request.getPassword().isBlank()) {
-            throw new RuntimeException("Name, email, and password are required.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Name, email, and password are required.");
         }
     }
 
