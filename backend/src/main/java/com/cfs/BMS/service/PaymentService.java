@@ -59,10 +59,6 @@ public class PaymentService {
         }
         List<Long> seatIds = request.seatIds().stream().sorted().toList();
         var user = userService.getUserById(request.userId());
-        if (!user.isEmailVerified() && !user.isPhoneVerified()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Verify your email or mobile number once before booking.");
-        }
         String smsPhone = user.isPhoneVerified() ? IndianPhoneNumber.normalize(user.getPhone()) : null;
         Show show = showService.getShowById(request.showId());
         List<Seat> seats = seatRepository.findAllByIdsForUpdate(seatIds);

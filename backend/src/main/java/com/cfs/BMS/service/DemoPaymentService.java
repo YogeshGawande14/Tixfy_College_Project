@@ -55,10 +55,6 @@ public class DemoPaymentService {
 
         List<Long> seatIds = request.seatIds().stream().sorted().toList();
         var user = userService.getUserById(request.userId());
-        if (!user.isEmailVerified() && !user.isPhoneVerified()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Verify your email or mobile number once before booking.");
-        }
         Show show = showService.getShowById(request.showId());
         List<Seat> seats = seatRepository.findAllByIdsForUpdate(seatIds);
         if (seats.size() != seatIds.size() || seats.stream().anyMatch(seat -> seat.getScreen() == null

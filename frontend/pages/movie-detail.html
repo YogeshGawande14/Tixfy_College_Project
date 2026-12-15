@@ -57,29 +57,6 @@
                 <h3>Booking Summary</h3>
                 <div id="summary-content"></div>
             </div>
-            <div class="booking-phone-field" id="booking-contact-panel">
-                <p id="booking-contact-status" class="payment-message" role="status" aria-live="polite"></p>
-                <div id="booking-contact-verification" hidden>
-                    <label>Verify one contact once to continue</label>
-                    <div class="booking-verification-options" role="radiogroup" aria-label="Choose one contact to verify">
-                        <label><input type="radio" name="booking-verification-method" value="EMAIL" checked><span>Email OTP</span></label>
-                        <label><input type="radio" name="booking-verification-method" value="PHONE"><span>Phone OTP</span></label>
-                    </div>
-                    <div class="form-group" id="booking-verification-phone-group" hidden>
-                        <label for="booking-verification-phone">Mobile number</label>
-                        <input id="booking-verification-phone" type="tel" inputmode="numeric" autocomplete="tel-national"
-                               pattern="[6-9][0-9]{9}" maxlength="10" placeholder="Enter 10-digit Indian number">
-                    </div>
-                    <button type="button" class="btn btn-outline btn-block" id="send-booking-verification-code">Send verification code</button>
-                    <div class="form-group" id="booking-verification-code-group" hidden style="margin-top:.75rem;">
-                        <label for="booking-verification-code">6-digit code</label>
-                        <input id="booking-verification-code" type="text" inputmode="numeric" autocomplete="one-time-code"
-                               pattern="[0-9]{6}" maxlength="6" placeholder="Enter the code">
-                        <button type="button" class="btn btn-primary btn-block" id="verify-booking-contact" style="margin-top:.5rem;">Verify contact</button>
-                    </div>
-                </div>
-                <small id="booking-contact-hint">Your verified contact is saved to your account and reused for future bookings. SMS is sent only when you verify a mobile number.</small>
-            </div>
             <p id="payment-message" class="payment-message" role="status" aria-live="polite"></p>
             <button class="btn btn-primary btn-block" style="margin-top:1rem;" id="confirm-btn" onclick="confirmBooking()" disabled>Proceed to Pay with Razorpay</button>
             <button class="btn btn-outline btn-block" style="margin-top:.65rem;" id="demo-pay-btn" onclick="startDemoPayment()" disabled>Try Demo Payment · QR</button>
@@ -103,7 +80,7 @@
         </div>
     </div>
 
-    <script src="../js/api.js?v=contact-verification"></script>
+    <script src="../js/api.js?v=booking-no-otp-20261215"></script>
     <script src="../js/utils.js?v=auth-nav-20261213"></script>
     <script src="../js/recommendations.js?v=movie-interests"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -123,7 +100,6 @@
         let bookedSeatIds = [];
         let pendingPaymentOrder = null;
         let pendingPaymentSelection = '';
-        let pendingBookingVerification = null;
         let demoPaymentSession = null;
         let friendSeatOwners = new Map();
         let seatLayoutConfig = null;
@@ -299,20 +275,11 @@ ${movie.durationMinutes ? `<span class="badge">${movie.durationMinutes} min</spa
         }
 
         async function selectShow(show) {
-            let user = getLoggedInUser();
+            const user = getLoggedInUser();
             if (!user) {
                 showToast('Please login to book tickets', 'error');
                 setTimeout(() => window.location.href = 'login.html', 1000);
                 return;
-            }
-            if (!user.emailVerified && !user.phoneVerified) {
-                try {
-                    const account = await UserAPI.getById(user.id);
-                    setLoggedInUser({ ...user, ...account });
-                    user = getLoggedInUser();
-                } catch (error) {
-                    console.warn('Could not refresh account contact status:', error.message);
-                }
             }
             currentShow = show;
             selectedSeatIds = [];
@@ -320,7 +287,6 @@ ${movie.durationMinutes ? `<span class="badge">${movie.durationMinutes} min</spa
             seatById = new Map();
             friendSeatOwners = new Map();
             document.getElementById('seat-modal-title').textContent = `${show.screen?.name || 'Screen'} — ${show.showDate} ${show.startTime}`;
-            setupBookingContact();
             openModal('seat-modal');
             stopCrowdRefresh();
             const seatCrowd = document.getElementById('seat-crowd-status');
@@ -538,10 +504,8 @@ ${movie.durationMinutes ? `<span class="badge">${movie.durationMinutes} min</spa
                 const count = selectedTiers.get(tier.tierId) || 0;
                 return count > 0 && (count < (Number(tier.minSeats) || 1) || count > Math.min(maxSeats, Number(tier.maxSeats) || maxSeats));
             });
-            const user = getLoggedInUser();
             const validSelection = selection.length >= minSeats && selection.length <= maxSeats
                 && !invalidTierCount && (rules.allowCrossTierSelection !== false || selectedTiers.size <= 1);
-            const contactVerified = Boolean(user && (user.emailVerified || user.phoneVerified));
             if (selectedSeatIds.length === 0) {
                 summaryDiv.style.display = 'none';
                 confirmBtn.disabled = true;
@@ -553,8 +517,8 @@ ${movie.durationMinutes ? `<span class="badge">${movie.durationMinutes} min</spa
             const total = selection.reduce((sum, seat) => sum + Number(tierForSeat(seat)?.price ?? currentShow.ticketPrice ?? 0), 0);
             const prices = new Set(selection.map(seat => Number(tierForSeat(seat)?.price ?? currentShow.ticketPrice ?? 0)));
             const seatCodes = selection.map(seat => seat.seatNumber).sort().join(', ');
-            confirmBtn.disabled = !validSelection || !contactVerified;
-            demoPayBtn.disabled = !validSelection || !contactVerified;
+            confirmBtn.disabled = !validSelection;
+            demoPayBtn.disabled = !validSelection;
             document.getElementById('seat-layout-note').textContent = validSelection
                 ? `${seatCodes} selected`
                 : selectedSeatIds.length < minSeats ? `Select at least ${minSeats} seat${minSeats === 1 ? '' : 's'}` : 'Adjust your selection to continue';
@@ -565,100 +529,13 @@ ${movie.durationMinutes ? `<span class="badge">${movie.durationMinutes} min</spa
             `;
         }
 
-        function setupBookingContact() {
-            const user = getLoggedInUser();
-            const panel = document.getElementById('booking-contact-verification');
-            const status = document.getElementById('booking-contact-status');
-            const hint = document.getElementById('booking-contact-hint');
-            const phoneInput = document.getElementById('booking-verification-phone');
-            const verified = Boolean(user && (user.emailVerified || user.phoneVerified));
-            panel.hidden = verified;
-            if (user?.phone) phoneInput.value = user.phone;
-            status.textContent = verified
-                ? (user.phoneVerified ? 'Mobile verified. Booking SMS will be sent to your saved number.' : 'Email verified. Your tickets are saved to your account.')
-                : 'Verify your email or mobile once to enable booking.';
-            status.classList.remove('is-error');
-            hint.textContent = verified
-                ? 'Your verified contact is saved to your account for future bookings.'
-                : 'Only one contact needs verification. Your choice is saved to your account.';
-            updateSummary();
-        }
-
-        function selectedBookingVerificationMethod() {
-            return document.querySelector('[name="booking-verification-method"]:checked')?.value || 'EMAIL';
-        }
-
-        document.querySelectorAll('[name="booking-verification-method"]').forEach(input => input.addEventListener('change', () => {
-            const phoneMode = selectedBookingVerificationMethod() === 'PHONE';
-            const phoneInput = document.getElementById('booking-verification-phone');
-            phoneInput.required = phoneMode;
-            document.getElementById('booking-verification-phone-group').hidden = !phoneMode;
-            document.getElementById('booking-verification-code-group').hidden = true;
-            document.getElementById('booking-verification-code').value = '';
-            document.getElementById('booking-contact-status').textContent = '';
-            document.getElementById('booking-contact-status').classList.remove('is-error');
-            pendingBookingVerification = null;
-        }));
-
-        document.getElementById('send-booking-verification-code').addEventListener('click', async event => {
-            const method = selectedBookingVerificationMethod();
-            const phoneInput = document.getElementById('booking-verification-phone');
-            if (method === 'PHONE' && !phoneInput.reportValidity()) return;
-            const button = event.currentTarget;
-            const status = document.getElementById('booking-contact-status');
-            button.disabled = true;
-            try {
-                const request = { method, phone: method === 'PHONE' ? phoneInput.value.trim() : null };
-                const result = await UserAPI.sendContactVerificationCode(request);
-                pendingBookingVerification = request;
-                document.getElementById('booking-verification-code-group').hidden = false;
-                status.textContent = result.message || 'Verification code sent.';
-                status.classList.remove('is-error');
-                document.getElementById('booking-verification-code').focus();
-            } catch (error) {
-                status.textContent = error.message || 'Could not send a verification code.';
-                status.classList.add('is-error');
-            } finally {
-                button.disabled = false;
-            }
-        });
-
-        document.getElementById('verify-booking-contact').addEventListener('click', async event => {
-            if (!pendingBookingVerification) return;
-            const button = event.currentTarget;
-            const status = document.getElementById('booking-contact-status');
-            const user = getLoggedInUser();
-            button.disabled = true;
-            try {
-                const result = await UserAPI.verifyContactCode({
-                    ...pendingBookingVerification,
-                    code: document.getElementById('booking-verification-code').value.trim()
-                });
-                setLoggedInUser({ ...user, ...result });
-                pendingBookingVerification = null;
-                setupBookingContact();
-                status.textContent = result.message || 'Contact verified.';
-                status.classList.remove('is-error');
-            } catch (error) {
-                status.textContent = error.message || 'The code could not be verified.';
-                status.classList.add('is-error');
-            } finally {
-                button.disabled = false;
-            }
-        });
-
         async function confirmBooking() {
             const user = getLoggedInUser();
             if (!user) { showToast('Please login', 'error'); return; }
             if (selectedSeatIds.length === 0) { showToast('Select at least one seat', 'error'); return; }
 
             const paymentMessage = document.getElementById('payment-message');
-            if (!user.emailVerified && !user.phoneVerified) {
-                paymentMessage.textContent = 'Verify your email or mobile once to continue.';
-                document.getElementById('send-booking-verification-code').focus();
-                return;
-            }
-            const phone = user.phoneVerified ? user.phone : '';
+            const phone = user.phone || '';
 
             const confirmButton = document.getElementById('confirm-btn');
             confirmButton.disabled = true;

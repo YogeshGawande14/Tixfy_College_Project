@@ -2649,56 +2649,6 @@ body :is(.card,.modal,.tab-content,.booking-summary,.show-card,.theater-card,
     .watch-party-group-header,.watch-party-notice,.watch-party-chat,.watch-party-poll,
     .auth-card,.home-interest-panel) { background-color:#fff !important; }
 body :is(.logo .logo-wordmark,.logo .logo-tix,.logo .logo-ify) { animation:none !important; }
-.booking-verification-options {
-    display:inline-flex;
-    align-items:center;
-    gap:3px;
-    min-height:32px;
-    margin:.35rem 0 .7rem;
-    padding:3px;
-    border:1px solid #e2e8f0;
-    border-radius:9px;
-    background:#f1f5f9;
-}
-.booking-verification-options label {
-    position:relative;
-    display:inline-flex;
-    align-items:center;
-    justify-content:center;
-    min-height:24px;
-    margin:0 !important;
-    padding:0 10px;
-    border-radius:6px;
-    color:#475569;
-    cursor:pointer;
-    font-size:13px;
-    font-weight:600;
-}
-.booking-verification-options input {
-    position:absolute;
-    width:1px;
-    height:1px;
-    min-height:1px !important;
-    padding:0 !important;
-    border:0 !important;
-    opacity:0;
-}
-.booking-verification-options label:has(input:checked) {
-    background:#fff;
-    color:#1d4ed8;
-    box-shadow:0 1px 3px rgba(15,23,42,.12);
-}
-.booking-verification-options label:has(input:focus-visible) { outline:2px solid #2563eb; outline-offset:2px; }
-.booking-phone-field #booking-contact-status.is-error {
-    width:fit-content;
-    max-width:100%;
-    padding:8px 12px;
-    border:1px solid #fecaca;
-    border-radius:7px;
-    background:#fef2f2;
-    color:#b91c1c;
-    font-size:12.5px;
-}
 @media(prefers-reduced-motion:reduce) {
     *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
 }
