@@ -56,6 +56,7 @@ public class PortalAuthInterceptor implements HandlerInterceptor {
     private String requiredRole(String path, String method) {
         if ("POST".equals(method) && ("/api/auth/portal-login".equals(path)
                 || "/api/users/register".equals(path) || "/api/users/login".equals(path)
+                || "/api/users/registration/send-code".equals(path)
                 || "/api/users/admin/register".equals(path) || "/api/users/forgot-password".equals(path)
                 || "/api/users/verify-reset-code".equals(path) || "/api/users/reset-password".equals(path)
                 || "/api/theaters/register".equals(path))) return null;

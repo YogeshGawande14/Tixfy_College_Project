@@ -57,9 +57,13 @@ public class PaymentService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Select 1 to 10 different seats and provide a user and show");
         }
-        String smsPhone = IndianPhoneNumber.normalize(request.phone());
         List<Long> seatIds = request.seatIds().stream().sorted().toList();
         var user = userService.getUserById(request.userId());
+        if (!user.isEmailVerified() && !user.isPhoneVerified()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Verify your email or mobile number once before booking.");
+        }
+        String smsPhone = user.isPhoneVerified() ? IndianPhoneNumber.normalize(user.getPhone()) : null;
         Show show = showService.getShowById(request.showId());
         List<Seat> seats = seatRepository.findAllByIdsForUpdate(seatIds);
         if (seats.size() != seatIds.size() || seats.stream().anyMatch(seat -> seat.getScreen() == null
@@ -113,15 +117,11 @@ public class PaymentService {
     public VerifyPaymentResponse verify(VerifyPaymentRequest request, Long userId) {
         ensureConfigured();
         if (request == null || request.bookingId() == null || blank(request.orderId())
-                || blank(request.paymentId()) || blank(request.signature()) || blank(request.phone())) {
+                || blank(request.paymentId()) || blank(request.signature())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Booking and Razorpay payment details are required");
         }
         Booking booking = bookingRepository.findByIdAndUserId(request.bookingId(), userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found"));
-        String smsPhone = IndianPhoneNumber.normalize(request.phone());
-        if (!smsPhone.equals(booking.getSmsPhone())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mobile number does not match this booking.");
-        }
         if (!request.orderId().equals(booking.getRazorpayOrderId())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Razorpay order does not match this booking");
         }
@@ -167,10 +167,12 @@ public class PaymentService {
                 .map(Seat::getSeatNumber)
                 .sorted()
                 .toList();
-        eventPublisher.publishEvent(new BookingSmsRequested(
-                booking.getSmsPhone(), String.valueOf(booking.getId()), show.getMovie().getTitle(),
-                theater.getName(), show.getShowDate().format(DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.ENGLISH)),
-                show.getStartTime().format(DateTimeFormatter.ofPattern("hh:mm a", Locale.ENGLISH)), seats));
+        if (booking.getSmsPhone() != null && !booking.getSmsPhone().isBlank()) {
+            eventPublisher.publishEvent(new BookingSmsRequested(
+                    booking.getSmsPhone(), String.valueOf(booking.getId()), show.getMovie().getTitle(),
+                    theater.getName(), show.getShowDate().format(DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.ENGLISH)),
+                    show.getStartTime().format(DateTimeFormatter.ofPattern("hh:mm a", Locale.ENGLISH)), seats));
+        }
         return new VerifyPaymentResponse(booking.getId(), PaymentStatus.PAID.name(), true);
     }
 

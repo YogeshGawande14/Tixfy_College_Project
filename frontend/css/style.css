@@ -351,6 +351,8 @@ img { max-width: 100%; display: block; }
     margin-bottom: 1rem;
 }
 
+[hidden] { display: none !important; }
+
 .form-group label {
     display: block;
     font-size: 0.85rem;

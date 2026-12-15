@@ -15,4 +15,6 @@ public class UserRequest {
     private String email;
     private String password;
     private String phone;
+    private String verificationMethod;
+    private String verificationCode;
 }

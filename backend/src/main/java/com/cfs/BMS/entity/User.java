@@ -33,6 +33,12 @@ public class User {
 
     private String phone;
 
+    @Column(nullable = false)
+    private boolean emailVerified;
+
+    @Column(nullable = false)
+    private boolean phoneVerified;
+
     private LocalDateTime createdAt;
 
     @PrePersist

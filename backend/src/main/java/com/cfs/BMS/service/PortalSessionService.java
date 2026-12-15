@@ -41,7 +41,8 @@ public class PortalSessionService {
         return new PortalLoginResponse(user.getId(), user.getName(), user.getEmail(), role,
                 theatre == null ? null : theatre.getId(),
                 theatre == null ? null : theatre.getName(),
-                theatre == null || theatre.getStatus() == null ? null : theatre.getStatus().name(), token);
+                theatre == null || theatre.getStatus() == null ? null : theatre.getStatus().name(), token,
+                user.getPhone(), user.isEmailVerified(), user.isPhoneVerified());
     }
 
     @Transactional(readOnly = true)

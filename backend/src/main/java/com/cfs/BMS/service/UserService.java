@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -18,20 +19,36 @@ import java.util.Locale;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final ContactVerificationService contactVerificationService;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
+    @Transactional(noRollbackFor = ResponseStatusException.class)
     public User register(UserRequest request) {
         validateCredentials(request);
         String email = normalizeEmail(request.getEmail());
         if (userRepository.existsByEmail(email)) {
-            throw new RuntimeException("An account with this email already exists.");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "An account with this email already exists.");
         }
+
+        String verificationMethod = request.getVerificationMethod() == null ? ""
+                : request.getVerificationMethod().trim().toUpperCase(java.util.Locale.ROOT);
+        if (!"EMAIL".equals(verificationMethod) && !"PHONE".equals(verificationMethod)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Verify either your email or your mobile number.");
+        }
+        String phone = "PHONE".equals(verificationMethod) ? IndianPhoneNumber.normalize(request.getPhone()) : null;
+        if (phone != null && userRepository.existsByPhone(phone)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This mobile number is already linked to an account.");
+        }
+        contactVerificationService.consumeRegistrationCode(verificationMethod,
+                "EMAIL".equals(verificationMethod) ? email : phone, request.getVerificationCode());
 
         User user = User.builder()
                 .name(request.getName().trim())
                 .email(email)
                 .password(passwordEncoder.encode(request.getPassword()))
-                .phone(trimToNull(request.getPhone()))
+                .phone(phone)
+                .emailVerified("EMAIL".equals(verificationMethod))
+                .phoneVerified("PHONE".equals(verificationMethod))
                 .role("USER")
                 .build();
         return userRepository.save(user);

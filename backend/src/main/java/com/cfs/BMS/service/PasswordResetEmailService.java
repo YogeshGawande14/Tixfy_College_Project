@@ -54,4 +54,24 @@ public class PasswordResetEmailService {
             return false;
         }
     }
+
+    public boolean sendRegistrationVerificationCode(String email, String name, String code) {
+        if (!isConfigured()) return false;
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, false, StandardCharsets.UTF_8.name());
+            if (fromAddress != null && !fromAddress.isBlank()) helper.setFrom(fromAddress);
+            helper.setTo(email);
+            helper.setSubject("Verify your Tixify account");
+            helper.setText("Hi " + name + ",\n\n"
+                    + "Your Tixify verification code is: " + code + "\n\n"
+                    + "This code expires in 10 minutes and can be used once. "
+                    + "If you did not request this code, you can ignore this email.");
+            mailSender.send(message);
+            return true;
+        } catch (Exception exception) {
+            log.warn("Could not send a Tixify verification message: {}", exception.getClass().getSimpleName());
+            return false;
+        }
+    }
 }
