@@ -35,12 +35,14 @@ public class PortalAuthService {
                     new ResponseStatusException(HttpStatus.FORBIDDEN,
                             "No theatre is linked to this manager account. Contact Tixify support."));
             TheaterStatus status = theatre.getStatus();
-            if (status != TheaterStatus.ACTIVE) {
+            if (status != TheaterStatus.ACTIVE || theatre.getCity() == null || !theatre.getCity().isActive()) {
                 String message = status == TheaterStatus.PENDING
                         ? "Your theatre application is waiting for Tixify review."
                         : status == TheaterStatus.REJECTED
                             ? "Your theatre application was rejected. Contact Tixify support for details."
-                            : "This theatre account is suspended. Contact Tixify support.";
+                            : theatre.getCity() != null && !theatre.getCity().isActive()
+                                ? "This theatre is in a suspended city. Contact Tixify support."
+                                : "This theatre account is suspended. Contact Tixify support.";
                 throw new ResponseStatusException(HttpStatus.LOCKED, message);
             }
         }

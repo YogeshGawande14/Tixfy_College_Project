@@ -37,4 +37,7 @@ public class Show {
     private LocalTime endTime;
 
     private Double ticketPrice;
+
+    @Column(nullable = false, length = 24, columnDefinition = "varchar(24) default 'ACTIVE'")
+    private String operationalStatus = "ACTIVE";
 }

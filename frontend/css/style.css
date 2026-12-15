@@ -1774,6 +1774,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .super-admin-approvals select { min-height:38px; padding:.45rem .7rem; border:1px solid #cbd5e1; border-radius:9px; background:#fff; color:#334155; font:inherit; }
 .super-admin-catalog { overflow:hidden; border:1px solid #e2e8f0; border-radius:16px; background:#fff; }
 .super-admin-catalog iframe { display:block; width:100%; min-height:1100px; border:0; background:#f4f7fb; }
+.super-admin-governance-panel { display:grid; gap:.85rem; margin:.75rem 0 1rem; }
+.super-admin-governance-panel > .portal-form-hint { margin:0; }
+.governance-form { padding:1rem; border:1px solid #e2e8f0; border-radius:14px; background:#f8fafc; }
+.governance-title-row { display:flex; align-items:center; flex-wrap:wrap; gap:.55rem; }
+.governance-title-row h3 { margin:0; }
 .portal-dialog { width:min(480px,calc(100% - 2rem)); padding:0; border:1px solid #dbe4ef; border-radius:18px; background:#fff; color:#0f172a; box-shadow:0 24px 80px rgba(15,23,42,.25); }
 .portal-dialog::backdrop { background:rgba(15,23,42,.42); backdrop-filter:blur(3px); }
 .portal-dialog form { display:grid; gap:.65rem; padding:1.4rem; }

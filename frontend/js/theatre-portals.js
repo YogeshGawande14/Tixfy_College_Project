@@ -344,8 +344,11 @@
         const filter = byId('super-admin-status-filter');
         const message = byId('super-admin-approval-message');
         const rejectDialog = byId('super-admin-reject-dialog');
+        const suspendDialog = byId('super-admin-suspend-dialog');
         let selectedRejectId = null;
+        let selectedSuspension = null;
         byId('super-admin-reject-cancel').addEventListener('click', () => rejectDialog.close());
+        byId('super-admin-suspend-cancel').addEventListener('click', () => suspendDialog.close());
         byId('super-admin-reject-form').addEventListener('submit', async (event) => {
             event.preventDefault();
             const reason = byId('super-admin-reject-reason').value.trim();
@@ -361,6 +364,159 @@
             } catch (error) { setError('super-admin-reject-error', errorText(error)); }
             finally { submit.disabled = false; selectedRejectId = null; }
         });
+
+        function askSuspension(type, id, name) {
+            selectedSuspension = { type, id };
+            byId('super-admin-suspend-title').textContent = `Suspend ${type}`;
+            byId('super-admin-suspend-copy').textContent = `Add a reason for suspending ${name}. Its public listing and upcoming shows will be hidden.`;
+            byId('super-admin-suspend-form').reset();
+            setError('super-admin-suspend-error');
+            suspendDialog.showModal();
+            byId('super-admin-suspend-reason').focus();
+        }
+
+        byId('super-admin-suspend-form').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            if (!selectedSuspension) return;
+            const reason = byId('super-admin-suspend-reason').value.trim();
+            if (!reason) return;
+            const submit = byId('super-admin-suspend-submit');
+            submit.disabled = true;
+            try {
+                const { type, id } = selectedSuspension;
+                if (type === 'theatre') await PortalAPI.setTheatreStatus(id, 'SUSPENDED', reason);
+                if (type === 'movie') await PortalAPI.setMovieStatus(id, 'SUSPENDED', reason);
+                if (type === 'city') await PortalAPI.setCityStatus(id, 'SUSPENDED', reason);
+                suspendDialog.close();
+                if (type === 'theatre') await render();
+                if (type === 'movie') await renderMovies();
+                if (type === 'city') await renderCities();
+            } catch (error) { setError('super-admin-suspend-error', errorText(error)); }
+            finally { submit.disabled = false; selectedSuspension = null; }
+        });
+
+        const movieForm = byId('super-admin-movie-form');
+        movieForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            setError('super-admin-movie-error');
+            if (!movieForm.reportValidity()) return;
+            let castCrewJson = null;
+            const castValue = byId('super-admin-movie-cast').value.trim();
+            if (castValue) {
+                try { JSON.parse(castValue); castCrewJson = castValue; }
+                catch { setError('super-admin-movie-error', 'Cast and crew must be valid JSON.'); return; }
+            }
+            const data = {
+                title: byId('super-admin-movie-title').value.trim(), slug: byId('super-admin-movie-slug').value.trim() || null,
+                genre: byId('super-admin-movie-genre').value.trim(), language: byId('super-admin-movie-language').value.trim(),
+                certification: byId('super-admin-movie-certification').value || null,
+                durationMinutes: Number(byId('super-admin-movie-runtime').value),
+                rating: byId('super-admin-movie-rating').value ? Number(byId('super-admin-movie-rating').value) : null,
+                releaseDate: byId('super-admin-movie-release').value || null,
+                posterUrl: byId('super-admin-movie-poster').value.trim(),
+                wideBannerUrl: byId('super-admin-movie-banner').value.trim() || null,
+                trailerUrl: byId('super-admin-movie-trailer').value.trim() || null,
+                castCrewJson, description: byId('super-admin-movie-description').value.trim()
+            };
+            const submit = byId('super-admin-movie-save');
+            submit.disabled = true;
+            try {
+                const id = byId('super-admin-movie-id').value;
+                if (id) await MovieAPI.update(id, data); else await MovieAPI.add(data);
+                resetMovieForm();
+                await renderMovies();
+                message.textContent = 'Movie details saved.';
+            } catch (error) { setError('super-admin-movie-error', errorText(error)); }
+            finally { submit.disabled = false; }
+        });
+
+        function resetMovieForm() {
+            movieForm.reset();
+            byId('super-admin-movie-id').value = '';
+            byId('super-admin-movie-save').textContent = 'Add movie';
+            byId('super-admin-movie-cancel').hidden = true;
+        }
+        byId('super-admin-movie-cancel').addEventListener('click', resetMovieForm);
+
+        async function renderMovies() {
+            const movieList = byId('super-admin-movie-list');
+            const movieMessage = byId('super-admin-movie-message');
+            movieMessage.textContent = 'Loading movies…';
+            try {
+                const movies = await PortalAPI.movies();
+                movieMessage.textContent = `${movies.length} movie${movies.length === 1 ? '' : 's'} on Tixify`;
+                movieList.innerHTML = movies.length ? movies.map((movie) => {
+                    const status = movie.status || 'ACTIVE';
+                    const statusClass = status === 'SUSPENDED' || status === 'ARCHIVED' ? 'suspended' : 'active';
+                    return `<article class="portal-row-card"><div><div class="governance-title-row"><h3>${escapeHtml(movie.title)}</h3><span class="portal-status ${statusClass}">${escapeHtml(status)}</span></div><p>${escapeHtml([movie.genre, movie.language, movie.certification, movie.durationMinutes ? `${movie.durationMinutes} min` : ''].filter(Boolean).join(' · '))}</p>${movie.suspensionReason ? `<small>Suspension reason: ${escapeHtml(movie.suspensionReason)}</small>` : ''}</div><div class="portal-row-actions"><button class="btn btn-outline btn-sm" type="button" data-edit-movie="${escapeHtml(movie.id)}">Edit</button>${status === 'SUSPENDED' ? `<button class="btn btn-primary btn-sm" type="button" data-resume-movie="${escapeHtml(movie.id)}">Reactivate</button>` : `<button class="btn btn-outline btn-sm" type="button" data-suspend-movie="${escapeHtml(movie.id)}">Suspend</button>`}</div></article>`;
+                }).join('') : '<div class="portal-empty">No movie records yet. Add the first movie above.</div>';
+                movieList.querySelectorAll('[data-edit-movie]').forEach((button) => button.addEventListener('click', () => {
+                    const movie = movies.find((item) => String(item.id) === button.dataset.editMovie);
+                    if (!movie) return;
+                    byId('super-admin-movie-id').value = movie.id;
+                    byId('super-admin-movie-title').value = movie.title || '';
+                    byId('super-admin-movie-slug').value = movie.slug || '';
+                    byId('super-admin-movie-genre').value = movie.genre || '';
+                    byId('super-admin-movie-language').value = movie.language || '';
+                    byId('super-admin-movie-certification').value = movie.certification || '';
+                    byId('super-admin-movie-runtime').value = movie.durationMinutes || '';
+                    byId('super-admin-movie-rating').value = movie.rating ?? '';
+                    byId('super-admin-movie-release').value = movie.releaseDate || '';
+                    byId('super-admin-movie-poster').value = movie.posterUrl || '';
+                    byId('super-admin-movie-banner').value = movie.wideBannerUrl || '';
+                    byId('super-admin-movie-trailer').value = movie.trailerUrl || '';
+                    byId('super-admin-movie-cast').value = movie.castCrewJson || '';
+                    byId('super-admin-movie-description').value = movie.description || '';
+                    byId('super-admin-movie-save').textContent = 'Save movie changes';
+                    byId('super-admin-movie-cancel').hidden = false;
+                    movieForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }));
+                movieList.querySelectorAll('[data-suspend-movie]').forEach((button) => button.addEventListener('click', () => {
+                    const movie = movies.find((item) => String(item.id) === button.dataset.suspendMovie);
+                    if (movie) askSuspension('movie', movie.id, movie.title);
+                }));
+                movieList.querySelectorAll('[data-resume-movie]').forEach((button) => button.addEventListener('click', async () => {
+                    button.disabled = true;
+                    try { await PortalAPI.setMovieStatus(button.dataset.resumeMovie, 'ACTIVE'); await renderMovies(); }
+                    catch (error) { movieMessage.textContent = errorText(error); button.disabled = false; }
+                }));
+            } catch (error) { movieMessage.textContent = errorText(error); movieList.innerHTML = '<div class="portal-empty">Could not load movies. Try again.</div>'; }
+        }
+
+        const cityForm = byId('super-admin-city-form');
+        cityForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            setError('super-admin-city-error');
+            if (!cityForm.reportValidity()) return;
+            try {
+                await CityAPI.add({ name: byId('super-admin-city-name').value.trim(), state: byId('super-admin-city-state').value.trim() });
+                cityForm.reset();
+                await renderCities();
+            } catch (error) { setError('super-admin-city-error', errorText(error)); }
+        });
+
+        async function renderCities() {
+            const cityList = byId('super-admin-city-list');
+            const cityMessage = byId('super-admin-city-message');
+            cityMessage.textContent = 'Loading cities…';
+            try {
+                const cities = await PortalAPI.cities();
+                cityMessage.textContent = `${cities.length} platform cities`;
+                cityList.innerHTML = cities.length ? cities.map((city) => {
+                    const status = city.active === false ? 'SUSPENDED' : 'ACTIVE';
+                    return `<article class="portal-row-card"><div><div class="governance-title-row"><h3>${escapeHtml(city.name)}</h3><span class="portal-status ${status === 'ACTIVE' ? 'active' : 'suspended'}">${status}</span></div><p>${escapeHtml(city.state || 'State not set')}</p>${city.suspensionReason ? `<small>Suspension reason: ${escapeHtml(city.suspensionReason)}</small>` : ''}</div><div class="portal-row-actions">${status === 'ACTIVE' ? `<button class="btn btn-outline btn-sm" type="button" data-suspend-city="${escapeHtml(city.id)}">Suspend</button>` : `<button class="btn btn-primary btn-sm" type="button" data-resume-city="${escapeHtml(city.id)}">Reactivate</button>`}</div></article>`;
+                }).join('') : '<div class="portal-empty">No cities have been added yet.</div>';
+                cityList.querySelectorAll('[data-suspend-city]').forEach((button) => button.addEventListener('click', () => {
+                    const city = cities.find((item) => String(item.id) === button.dataset.suspendCity);
+                    if (city) askSuspension('city', city.id, city.name);
+                }));
+                cityList.querySelectorAll('[data-resume-city]').forEach((button) => button.addEventListener('click', async () => {
+                    button.disabled = true;
+                    try { await PortalAPI.setCityStatus(button.dataset.resumeCity, 'ACTIVE'); await renderCities(); }
+                    catch (error) { cityMessage.textContent = errorText(error); button.disabled = false; }
+                }));
+            } catch (error) { cityMessage.textContent = errorText(error); cityList.innerHTML = '<div class="portal-empty">Could not load cities. Try again.</div>'; }
+        }
         const render = async () => {
             message.textContent = 'Loading theatre applications…';
             try {
@@ -374,7 +530,7 @@
                             ? `<button class="btn btn-outline btn-sm" data-status="SUSPENDED" data-id="${escapeHtml(app.id)}">Suspend</button>`
                             : app.status === 'SUSPENDED'
                                 ? `<button class="btn btn-primary btn-sm" data-status="ACTIVE" data-id="${escapeHtml(app.id)}">Reactivate</button>` : '';
-                    return `<article class="portal-row-card"><div><div style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap"><h3>${escapeHtml(app.name)}</h3><span class="portal-status ${escapeHtml(status)}">${escapeHtml(app.status)}</span></div><p>${escapeHtml(app.cityName)} · ${escapeHtml(app.address)}</p><p>${escapeHtml(app.managerName)} · ${escapeHtml(app.managerEmail)} · ${escapeHtml(app.managerPhone)}</p><small>${escapeHtml(app.totalScreens)} screens · ${escapeHtml(app.seatingCapacity)} seats · Licence ${escapeHtml(app.licenseNumber)} · Submitted ${escapeHtml(app.createdAt || '—')}</small>${app.rejectionReason ? `<p>Reason: ${escapeHtml(app.rejectionReason)}</p>` : ''}</div><div class="portal-row-actions">${actionButtons}</div></article>`;
+                    return `<article class="portal-row-card"><div><div class="governance-title-row"><h3>${escapeHtml(app.name)}</h3><span class="portal-status ${escapeHtml(status)}">${escapeHtml(app.status)}</span></div><p>${escapeHtml(app.cityName)} · ${escapeHtml(app.address)}</p><p>${escapeHtml(app.managerName)} · ${escapeHtml(app.managerEmail)} · ${escapeHtml(app.managerPhone)}</p><small>${escapeHtml(app.totalScreens)} screens · ${escapeHtml(app.seatingCapacity)} seats · Licence ${escapeHtml(app.licenseNumber)} · Submitted ${escapeHtml(app.createdAt || '—')}</small>${app.rejectionReason ? `<p>Rejection reason: ${escapeHtml(app.rejectionReason)}</p>` : ''}${app.suspensionReason ? `<p>Suspension reason: ${escapeHtml(app.suspensionReason)}</p>` : ''}</div><div class="portal-row-actions">${actionButtons}</div></article>`;
                 }).join('') : '<div class="portal-empty">No applications match this filter.</div>';
                 list.querySelectorAll('[data-status]').forEach((button) => button.addEventListener('click', async () => {
                     const status = button.dataset.status;
@@ -384,6 +540,11 @@
                         byId('super-admin-reject-form').reset();
                         rejectDialog.showModal();
                         byId('super-admin-reject-reason').focus();
+                        return;
+                    }
+                    if (status === 'SUSPENDED') {
+                        const theatre = applications.find((item) => String(item.id) === button.dataset.id);
+                        if (theatre) askSuspension('theatre', theatre.id, theatre.name);
                         return;
                     }
                     button.disabled = true;
@@ -400,7 +561,15 @@
         };
         filter.addEventListener('change', render);
         byId('super-admin-refresh').addEventListener('click', render);
+        byId('super-admin-movie-refresh').addEventListener('click', renderMovies);
+        byId('super-admin-city-refresh').addEventListener('click', renderCities);
+        document.querySelectorAll('[data-super-tab]').forEach((button) => button.addEventListener('click', () => {
+            if (button.dataset.superTab === 'movies') renderMovies();
+            if (button.dataset.superTab === 'cities') renderCities();
+        }));
         render();
+        renderMovies();
+        renderCities();
     }
 
     document.addEventListener('DOMContentLoaded', () => {

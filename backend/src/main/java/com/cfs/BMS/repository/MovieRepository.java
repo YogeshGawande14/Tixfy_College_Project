@@ -12,5 +12,8 @@ public interface MovieRepository extends JpaRepository<Movie,Long> {
   List<Movie> findByLanguage(String language);
   List<Movie> findByTitleContainingIgnoreCase(String title);
   boolean existsByTitleIgnoreCase(String title);
+  boolean existsByTitleIgnoreCaseAndIdNot(String title, Long id);
+  boolean existsBySlugIgnoreCase(String slug);
+  boolean existsBySlugIgnoreCaseAndIdNot(String slug, Long id);
 
 }

@@ -69,6 +69,9 @@ public class Booking {
     @Column(name = "ticket_used_at")
     private LocalDateTime ticketUsedAt;
 
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean refundReview;
+
     private LocalDateTime bookedAt;
 
     @PrePersist

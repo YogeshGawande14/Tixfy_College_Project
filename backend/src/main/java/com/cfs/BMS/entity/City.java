@@ -4,6 +4,8 @@ package com.cfs.BMS.entity;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.time.LocalDateTime;
+
 @Entity
 @Table(name = "cities")
 @Getter
@@ -22,4 +24,14 @@ public class City {
     private String name;
 
     private String state;
+
+    @Column(nullable = false, columnDefinition = "boolean default true")
+    private boolean active = true;
+
+    @Column(length = 500)
+    private String suspensionReason;
+
+    private LocalDateTime suspendedAt;
+
+    private Long suspendedByAdminId;
 }

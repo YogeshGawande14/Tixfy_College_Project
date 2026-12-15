@@ -41,9 +41,10 @@ public class PortalAuthInterceptor implements HandlerInterceptor {
             return false;
         }
         if ("THEATRE_ADMIN".equals(principal.role())) {
-            TheaterStatus status = theaterRepository.findById(principal.theatreId())
-                    .map(theatre -> theatre.getStatus()).orElse(null);
-            if (status != TheaterStatus.ACTIVE) {
+            boolean active = theaterRepository.findById(principal.theatreId())
+                    .map(theatre -> theatre.getStatus() == TheaterStatus.ACTIVE
+                            && theatre.getCity() != null && theatre.getCity().isActive()).orElse(false);
+            if (!active) {
                 writeError(response, 423,
                         "This theatre is not active. Its management portal is unavailable.");
                 return false;

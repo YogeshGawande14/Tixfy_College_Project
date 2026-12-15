@@ -39,6 +39,13 @@ public class Theater {
     @Column(length = 500)
     private String rejectionReason;
 
+    @Column(length = 500)
+    private String suspensionReason;
+
+    private LocalDateTime suspendedAt;
+
+    private Long suspendedByAdminId;
+
     private LocalDateTime createdAt;
 
     @OneToOne(fetch = FetchType.LAZY)

@@ -5,19 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f4f7fb">
     <title>Super Admin - Tixify</title>
-    <link rel="stylesheet" href="../css/style.css?v=layout-motion-20261214">
+    <link rel="stylesheet" href="../css/style.css?v=super-admin-controls-20261215">
 </head>
 <body class="portal-page" data-portal-page="super-admin">
     <nav class="navbar">
         <a href="../index.html" class="logo"><svg class="logo-mark" viewBox="0 0 34 34" aria-hidden="true"><rect x="1" y="1" width="32" height="32" rx="9" fill="#1d4ed8"/><path d="M8 8.5h18v17H8z" fill="white"/><path d="m15 12.5 7 4.5-7 4.5z" fill="#1d4ed8"/></svg><span class="logo-wordmark"><span class="logo-tix">Tix</span><span class="logo-ify">ify</span></span></a>
-        <div class="nav-links"><a href="../index.html">Home</a><a href="admin.html">Global catalog</a></div>
+        <div class="nav-links"><a href="../index.html">Home</a></div>
         <div class="nav-user" id="nav-user"></div>
     </nav>
     <main class="portal-shell">
-        <header class="portal-dashboard-head"><div><p class="eyebrow">PLATFORM GOVERNANCE</p><h1>Tixify command center</h1><p>Review partner applications and manage the global movie catalogue.</p></div></header>
+        <header class="portal-dashboard-head"><div><p class="eyebrow">PLATFORM GOVERNANCE</p><h1>Tixify command center</h1><p>Manage theatres, movies, and cities from one Super Admin workspace.</p></div></header>
         <div class="portal-tabs" role="tablist" aria-label="Super Admin workspace">
             <button class="portal-tab" type="button" role="tab" aria-selected="true" data-super-tab="approvals">Theatre approvals</button>
-            <button class="portal-tab" type="button" role="tab" aria-selected="false" data-super-tab="catalog">Global catalogue</button>
+            <button class="portal-tab" type="button" role="tab" aria-selected="false" data-super-tab="movies">Movies</button>
+            <button class="portal-tab" type="button" role="tab" aria-selected="false" data-super-tab="cities">Cities</button>
         </div>
         <section class="super-admin-approvals" id="super-admin-approvals" data-super-panel="approvals">
             <div class="portal-panel-heading">
@@ -36,12 +37,37 @@
                 </form>
             </dialog>
         </section>
-        <section class="super-admin-catalog" data-super-panel="catalog" hidden>
-            <iframe src="admin.html?embedded=1" title="Tixify global catalog management"></iframe>
+        <section class="portal-panel super-admin-governance-panel" data-super-panel="movies" hidden>
+            <div class="portal-panel-heading"><div><h2>Shared movie records</h2><p id="super-admin-movie-message" class="portal-form-hint" aria-live="polite">Loading movies…</p></div><button class="btn btn-outline btn-sm" id="super-admin-movie-refresh" type="button">Refresh</button></div>
+            <p class="portal-form-hint">Each movie is stored once and reused by every theatre. Suspending it removes its shows from public browsing and booking.</p>
+            <form id="super-admin-movie-form" class="portal-form governance-form">
+                <input id="super-admin-movie-id" type="hidden">
+                <div class="portal-form-grid"><div class="form-group"><label for="super-admin-movie-title">Title</label><input id="super-admin-movie-title" required maxlength="180"></div><div class="form-group"><label for="super-admin-movie-slug">Slug (optional)</label><input id="super-admin-movie-slug" maxlength="180" placeholder="generated-from-title"></div><div class="form-group"><label for="super-admin-movie-genre">Genre</label><input id="super-admin-movie-genre"></div><div class="form-group"><label for="super-admin-movie-language">Language</label><input id="super-admin-movie-language"></div><div class="form-group"><label for="super-admin-movie-certification">Certification</label><select id="super-admin-movie-certification"><option value="">Not set</option><option>U</option><option>UA</option><option>A</option></select></div><div class="form-group"><label for="super-admin-movie-runtime">Runtime (minutes)</label><input id="super-admin-movie-runtime" type="number" min="1" max="600" required></div><div class="form-group"><label for="super-admin-movie-rating">Rating</label><input id="super-admin-movie-rating" type="number" min="0" max="10" step="0.1"></div><div class="form-group"><label for="super-admin-movie-release">Release date</label><input id="super-admin-movie-release" type="date"></div><div class="form-group"><label for="super-admin-movie-poster">Poster URL</label><input id="super-admin-movie-poster" type="url" required></div><div class="form-group"><label for="super-admin-movie-banner">Wide banner URL</label><input id="super-admin-movie-banner" type="url"></div><div class="form-group"><label for="super-admin-movie-trailer">Trailer URL</label><input id="super-admin-movie-trailer" type="url"></div><div class="form-group"><label for="super-admin-movie-cast">Cast &amp; crew (JSON)</label><input id="super-admin-movie-cast" placeholder='[{"name":"Actor","role":"Cast"}]'></div></div>
+                <div class="form-group"><label for="super-admin-movie-description">Synopsis</label><textarea id="super-admin-movie-description" rows="3" maxlength="2000"></textarea></div>
+                <p class="portal-form-error" id="super-admin-movie-error" aria-live="polite"></p>
+                <div class="portal-row-actions"><button class="btn btn-primary" id="super-admin-movie-save" type="submit">Add movie</button><button class="btn btn-outline" id="super-admin-movie-cancel" type="button" hidden>Cancel edit</button></div>
+            </form>
+            <div class="portal-list" id="super-admin-movie-list"></div>
         </section>
+        <section class="portal-panel super-admin-governance-panel" data-super-panel="cities" hidden>
+            <div class="portal-panel-heading"><div><h2>City availability</h2><p id="super-admin-city-message" class="portal-form-hint" aria-live="polite">Loading cities…</p></div><button class="btn btn-outline btn-sm" id="super-admin-city-refresh" type="button">Refresh</button></div>
+            <p class="portal-form-hint">Suspending a city hides its theatres and shows from customers and blocks new show scheduling there.</p>
+            <form id="super-admin-city-form" class="portal-form governance-form"><div class="portal-form-grid"><div class="form-group"><label for="super-admin-city-name">City</label><input id="super-admin-city-name" required maxlength="100"></div><div class="form-group"><label for="super-admin-city-state">State</label><input id="super-admin-city-state" maxlength="100"></div></div><p class="portal-form-error" id="super-admin-city-error" aria-live="polite"></p><button class="btn btn-primary" type="submit">Add city</button></form>
+            <div class="portal-list" id="super-admin-city-list"></div>
+        </section>
+        <dialog class="portal-dialog" id="super-admin-suspend-dialog">
+            <form id="super-admin-suspend-form" method="dialog">
+                <h2 id="super-admin-suspend-title">Suspend item</h2>
+                <p id="super-admin-suspend-copy">Add a reason for this change.</p>
+                <label for="super-admin-suspend-reason">Reason</label>
+                <textarea id="super-admin-suspend-reason" maxlength="500" required></textarea>
+                <p class="portal-form-error" id="super-admin-suspend-error" aria-live="polite"></p>
+                <div class="portal-row-actions"><button class="btn btn-outline" id="super-admin-suspend-cancel" type="button">Cancel</button><button class="btn btn-primary" id="super-admin-suspend-submit" type="submit">Confirm suspension</button></div>
+            </form>
+        </dialog>
     </main>
-    <script src="../js/api.js?v=theatre-portals-20261213"></script>
-    <script src="../js/utils.js?v=auth-nav-20261213"></script>
-    <script src="../js/theatre-portals.js?v=theatre-portals-20261213"></script>
+    <script src="../js/api.js?v=super-admin-controls-20261215"></script>
+    <script src="../js/utils.js?v=super-admin-controls-20261215"></script>
+    <script src="../js/theatre-portals.js?v=super-admin-controls-20261215"></script>
 </body>
 </html>

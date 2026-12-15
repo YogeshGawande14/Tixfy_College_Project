@@ -70,14 +70,15 @@ public class TheaterService {
 
     public List<Theater> getAllTheaters()
     {
-        return theaterRepository.findByStatusOrderByCreatedAtDesc(TheaterStatus.ACTIVE);
+        return theaterRepository.findByStatusOrderByCreatedAtDesc(TheaterStatus.ACTIVE).stream()
+                .filter(theater -> theater.getCity() != null && theater.getCity().isActive()).toList();
     }
 
     public Theater getTheaterById(Long id)
     {
         Theater theater = theaterRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Theatre not found."));
-        if (theater.getStatus() != TheaterStatus.ACTIVE)
+        if (theater.getStatus() != TheaterStatus.ACTIVE || theater.getCity() == null || !theater.getCity().isActive())
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Theatre not found");
         return theater;
 
@@ -85,7 +86,8 @@ public class TheaterService {
 
     public List<Theater> getTheaterByCity(Long cityId)
     {
-        return theaterRepository.findByStatusAndCityId(TheaterStatus.ACTIVE, cityId);
+        return cityService.getCityById(cityId).isActive()
+                ? theaterRepository.findByStatusAndCityId(TheaterStatus.ACTIVE, cityId) : List.of();
     }
 
     private boolean blank(String value) { return value == null || value.isBlank(); }

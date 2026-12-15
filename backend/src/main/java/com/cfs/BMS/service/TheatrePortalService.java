@@ -220,7 +220,7 @@ public class TheatrePortalService {
     private Theater activeTheatre(Long id) {
         Theater theatre = theaterRepository.findById(id).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Theatre not found."));
-        if (theatre.getStatus() != TheaterStatus.ACTIVE)
+        if (theatre.getStatus() != TheaterStatus.ACTIVE || theatre.getCity() == null || !theatre.getCity().isActive())
             throw new ResponseStatusException(HttpStatus.LOCKED, "This theatre is not active.");
         return theatre;
     }
