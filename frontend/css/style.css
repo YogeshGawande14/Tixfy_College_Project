@@ -2464,3 +2464,10 @@ body { width: 100%; max-width: 100%; overflow-x: clip !important; animation: non
     .seat { flex-basis:28px; width:28px; height:28px; font-size:.58rem; }
     .seat-legend { justify-content:flex-start; gap:.8rem; }
 }
+
+/* Tixify typography: use Times New Roman consistently across every page and control. */
+html,
+body,
+body * {
+    font-family: "Times New Roman", Times, serif !important;
+}
