@@ -1466,6 +1466,10 @@ h1, h2, h3, h4, .logo { font-family: "Plus Jakarta Sans", Inter, ui-sans-serif, 
 .watch-party-poll-option.is-voted { border-color:rgba(255,46,99,.7); }
 .watch-party-invite-box[hidden] { display:none; }
 .watch-party-split-estimate { margin:.35rem 0 0; color:#9de8d0; font-size:.78rem; }
+.watch-party-columns > *, .watch-party-group-header > *, .watch-party-panel { min-width:0; }
+.watch-party-code-wrap { justify-items:start; gap:.5rem; }
+.watch-party-share-actions { display:flex; flex-wrap:wrap; gap:.45rem; }
+.watch-party-chat { overscroll-behavior:contain; }
 
 /* Keep the account actions visible while the navigation adapts to the screen. */
 .navbar .nav-links { flex:1 1 auto; min-width:0; justify-content:center; overflow-x:auto; scrollbar-width:none; }
@@ -2648,6 +2652,12 @@ body :is(.card,.modal,.tab-content,.booking-summary,.show-card,.theater-card,
     .theatre-card,.portal-card,.portal-panel,.data-table,.watch-party-panel,
     .watch-party-group-header,.watch-party-notice,.watch-party-chat,.watch-party-poll,
     .auth-card,.home-interest-panel) { background-color:#fff !important; }
+.watch-party-shell { width:min(1280px,100%); max-width:100%; min-width:0; margin-inline:auto; box-sizing:border-box; }
+.watch-party-shell .watch-party-columns { width:100%; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.watch-party-shell .watch-party-panel,.watch-party-shell .watch-party-group-header { min-width:0; }
+.watch-party-sync-controls { display:flex; align-items:center; flex-wrap:wrap; gap:.6rem; }
+.watch-party-live.is-error { color:#be123c; }
+@media(max-width:850px) { .watch-party-shell .watch-party-columns { grid-template-columns:minmax(0,1fr); } }
 body :is(.logo .logo-wordmark,.logo .logo-tix,.logo .logo-ify) { animation:none !important; }
 @media(prefers-reduced-motion:reduce) {
     *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }

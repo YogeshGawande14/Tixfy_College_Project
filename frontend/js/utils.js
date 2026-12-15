@@ -196,6 +196,7 @@ function logout() {
 }
 
 let watchPartyNotificationsRequested = false;
+let watchPartyNotificationTimer = null;
 function updateNavUser() {
     const navUser = document.getElementById('nav-user');
     const navLinks = document.querySelector('.nav-links');
@@ -222,16 +223,29 @@ function updateNavUser() {
     const watchPartyLink = navLinks?.querySelector('.watch-parties-nav-link');
     if (!user || isStaffPortalPage()) {
         watchPartyLink?.remove();
+        clearInterval(watchPartyNotificationTimer);
+        watchPartyNotificationTimer = null;
         watchPartyNotificationsRequested = false;
     } else if (watchPartyLink && !watchPartyNotificationsRequested && typeof WatchPartyAPI !== 'undefined') {
         watchPartyNotificationsRequested = true;
-        WatchPartyAPI.pending(user.id).then(invites => {
-            const badge = watchPartyLink.querySelector('.watch-parties-nav-count');
-            if (!badge || !invites.length) return;
-            badge.textContent = invites.length > 9 ? '9+' : String(invites.length);
-            badge.hidden = false;
-            watchPartyLink.setAttribute('aria-label', 'Watch Parties, ' + invites.length + ' pending invites');
-        }).catch(() => {});
+        const refreshBadge = () => {
+            if (document.hidden) return;
+            WatchPartyAPI.pendingInvites().then(invites => {
+                const currentLink = document.querySelector('.watch-parties-nav-link');
+                const badge = currentLink?.querySelector('.watch-parties-nav-count');
+                if (!badge) return;
+                badge.textContent = invites.length > 9 ? '9+' : String(invites.length);
+                badge.hidden = invites.length === 0;
+                currentLink.setAttribute('aria-label', invites.length
+                    ? `Watch Parties, ${invites.length} pending invites` : 'Watch Parties');
+            }).catch(() => {});
+        };
+        refreshBadge();
+        watchPartyNotificationTimer = setInterval(refreshBadge, 30000);
+        if (!window.watchPartyVisibilityListenerAdded) {
+            document.addEventListener('visibilitychange', refreshBadge);
+            window.watchPartyVisibilityListenerAdded = true;
+        }
     }
 
     if (!navUser) return;

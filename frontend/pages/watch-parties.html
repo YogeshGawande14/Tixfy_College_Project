@@ -54,7 +54,7 @@
       <section id="group-workspace" class="watch-party-workspace" hidden>
         <header class="watch-party-group-header">
           <div><p class="eyebrow">YOUR WATCH PARTY</p><h2 id="group-title"></h2><p id="group-meta" class="watch-party-muted"></p><p id="group-split-estimate" class="watch-party-split-estimate"></p></div>
-          <div class="watch-party-code-wrap"><span>INVITE CODE</span><strong id="group-code"></strong><button id="copy-code" type="button" class="btn btn-sm btn-outline">Copy</button><a id="group-book-link" class="btn btn-sm btn-primary" href="#">Choose seats together</a></div>
+          <div class="watch-party-code-wrap"><span>INVITE CODE</span><strong id="group-code"></strong><div class="watch-party-share-actions"><button id="copy-code" type="button" class="btn btn-sm btn-outline">Copy code</button><button id="share-group-link" type="button" class="btn btn-sm btn-outline">Copy invite link</button></div><a id="group-book-link" class="btn btn-sm btn-primary" href="#">Choose seats together</a></div>
         </header>
 
         <div class="watch-party-columns watch-party-main-columns">
@@ -70,7 +70,7 @@
           </section>
 
           <section class="watch-party-panel watch-party-chat-panel">
-            <div class="watch-party-panel-heading"><div><p class="eyebrow">GROUP DISCUSSION</p><h3>Party chat</h3></div><span class="watch-party-live"><i></i> Refreshes automatically</span></div>
+            <div class="watch-party-panel-heading"><div><p class="eyebrow">GROUP DISCUSSION</p><h3>Party chat</h3></div><div class="watch-party-sync-controls"><span class="watch-party-live" id="watch-party-sync-status" role="status"><i></i><span>Waiting for updates</span></span><button class="btn btn-sm btn-outline" id="refresh-party" type="button">Refresh</button></div></div>
             <div id="group-chat" class="watch-party-chat" aria-live="polite"></div>
             <form id="chat-form" class="watch-party-chat-form"><label class="sr-only" for="chat-message">Message</label><input id="chat-message" maxlength="1000" placeholder="Write a message…" autocomplete="off" required><button class="btn btn-primary" type="submit">Send</button></form>
           </section>
