@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -18,20 +19,36 @@ import java.util.Locale;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final ContactVerificationService contactVerificationService;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
+    @Transactional(noRollbackFor = ResponseStatusException.class)
     public User register(UserRequest request) {
         validateCredentials(request);
         String email = normalizeEmail(request.getEmail());
         if (userRepository.existsByEmail(email)) {
-            throw new RuntimeException("An account with this email already exists.");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "An account with this email already exists.");
         }
+
+        String verificationMethod = request.getVerificationMethod() == null ? ""
+                : request.getVerificationMethod().trim().toUpperCase(java.util.Locale.ROOT);
+        if (!"EMAIL".equals(verificationMethod) && !"PHONE".equals(verificationMethod)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Verify either your email or your mobile number.");
+        }
+        String phone = "PHONE".equals(verificationMethod) ? IndianPhoneNumber.normalize(request.getPhone()) : null;
+        if (phone != null && userRepository.existsByPhone(phone)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This mobile number is already linked to an account.");
+        }
+        contactVerificationService.consumeRegistrationCode(verificationMethod,
+                "EMAIL".equals(verificationMethod) ? email : phone, request.getVerificationCode());
 
         User user = User.builder()
                 .name(request.getName().trim())
                 .email(email)
                 .password(passwordEncoder.encode(request.getPassword()))
-                .phone(trimToNull(request.getPhone()))
+                .phone(phone)
+                .emailVerified("EMAIL".equals(verificationMethod))
+                .phoneVerified("PHONE".equals(verificationMethod))
                 .role("USER")
                 .build();
         return userRepository.save(user);
@@ -45,7 +62,7 @@ public class UserService {
     public synchronized User registerFirstAdmin(UserRequest request) {
         validateCredentials(request);
         if (!isAdminSetupAvailable()) {
-            throw new RuntimeException("An admin account is already set up.");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "An admin account is already set up.");
         }
 
         String email = normalizeEmail(request.getEmail());
@@ -53,7 +70,7 @@ public class UserService {
         if (existingUser.isPresent()) {
             User account = existingUser.get();
             if (!passwordMatches(request.getPassword(), account.getPassword())) {
-                throw new RuntimeException("The existing account password is incorrect.");
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "The existing account password is incorrect.");
             }
             account.setPassword(encodeIfNeeded(account.getPassword()));
             account.setRole("SUPER_ADMIN");
@@ -97,12 +114,12 @@ public class UserService {
     public User login(LoginRequest request) {
         if (request == null || request.getEmail() == null || request.getEmail().isBlank()
                 || request.getPassword() == null || request.getPassword().isBlank()) {
-            throw new RuntimeException("Email and password are required.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email and password are required.");
         }
         User user = userRepository.findByEmail(normalizeEmail(request.getEmail()))
-                .orElseThrow(() -> new RuntimeException("Invalid email or password."));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password."));
         if (!passwordMatches(request.getPassword(), user.getPassword())) {
-            throw new RuntimeException("Invalid email or password.");
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password.");
         }
         String upgradedPassword = encodeIfNeeded(user.getPassword());
         if (!upgradedPassword.equals(user.getPassword())) {
@@ -118,14 +135,14 @@ public class UserService {
 
     public User getUserById(Long id) {
         return userRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("User not found with id: " + id));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found."));
     }
 
     private void validateCredentials(UserRequest request) {
         if (request == null || request.getName() == null || request.getName().isBlank()
                 || request.getEmail() == null || request.getEmail().isBlank()
                 || request.getPassword() == null || request.getPassword().isBlank()) {
-            throw new RuntimeException("Name, email, and password are required.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Name, email, and password are required.");
         }
     }
 

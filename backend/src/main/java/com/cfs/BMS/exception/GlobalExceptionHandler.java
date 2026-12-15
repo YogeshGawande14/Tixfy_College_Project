@@ -33,8 +33,9 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(RuntimeException.class)
     public ResponseEntity<Map<String, Object>> handleRuntimeException(RuntimeException exception) {
-        String message = exception.getMessage() == null ? "Request could not be completed." : exception.getMessage();
-        return ResponseEntity.badRequest().body(errorBody(HttpStatus.BAD_REQUEST.value(), message));
+        log.error("Unexpected request failure", exception);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(errorBody(HttpStatus.INTERNAL_SERVER_ERROR.value(), "We couldn't complete that request. Please try again."));
     }
 
     @ExceptionHandler(Exception.class)

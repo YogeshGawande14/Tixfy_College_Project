@@ -6,6 +6,8 @@ import com.cfs.BMS.entity.Seat;
 import com.cfs.BMS.repository.SeatRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -35,7 +37,7 @@ public class SeatService {
     public Seat getSeatById(Long id)
     {
         return seatRepository.findById(id)
-                .orElseThrow(()->new RuntimeException("Seat not found with id: "+id));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Seat not found."));
 
     }
 }

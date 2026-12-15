@@ -41,9 +41,10 @@ public class PortalAuthInterceptor implements HandlerInterceptor {
             return false;
         }
         if ("THEATRE_ADMIN".equals(principal.role())) {
-            TheaterStatus status = theaterRepository.findById(principal.theatreId())
-                    .map(theatre -> theatre.getStatus()).orElse(null);
-            if (status != TheaterStatus.ACTIVE) {
+            boolean active = theaterRepository.findById(principal.theatreId())
+                    .map(theatre -> theatre.getStatus() == TheaterStatus.ACTIVE
+                            && theatre.getCity() != null && theatre.getCity().isActive()).orElse(false);
+            if (!active) {
                 writeError(response, 423,
                         "This theatre is not active. Its management portal is unavailable.");
                 return false;
@@ -56,6 +57,7 @@ public class PortalAuthInterceptor implements HandlerInterceptor {
     private String requiredRole(String path, String method) {
         if ("POST".equals(method) && ("/api/auth/portal-login".equals(path)
                 || "/api/users/register".equals(path) || "/api/users/login".equals(path)
+                || "/api/users/registration/send-code".equals(path)
                 || "/api/users/admin/register".equals(path) || "/api/users/forgot-password".equals(path)
                 || "/api/users/verify-reset-code".equals(path) || "/api/users/reset-password".equals(path)
                 || "/api/theaters/register".equals(path))) return null;

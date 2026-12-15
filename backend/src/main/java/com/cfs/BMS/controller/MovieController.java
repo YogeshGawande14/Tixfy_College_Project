@@ -22,6 +22,11 @@ public class MovieController {
         return ResponseEntity.status(HttpStatus.CREATED).body(movieService.addMove(movie));
     }
 
+    @PutMapping("/{id}")
+    public ResponseEntity<Movie> updateMovie(@PathVariable Long id, @RequestBody Movie movie) {
+        return ResponseEntity.ok(movieService.updateMovie(id, movie));
+    }
+
 
     @GetMapping
     public ResponseEntity<List<Movie>> getAllMovies()

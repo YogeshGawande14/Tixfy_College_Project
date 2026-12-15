@@ -7,6 +7,7 @@ import com.cfs.BMS.entity.Screen;
 import com.cfs.BMS.entity.Show;
 import com.cfs.BMS.entity.Theater;
 import com.cfs.BMS.enums.TheaterStatus;
+import com.cfs.BMS.enums.MovieStatus;
 import com.cfs.BMS.repository.BookingRepository;
 import com.cfs.BMS.repository.SeatRepository;
 import com.cfs.BMS.repository.ShowRepository;
@@ -69,6 +70,9 @@ public class ShowService {
         if (screen.getTheater().getStatus() != TheaterStatus.ACTIVE) {
             throw new ResponseStatusException(HttpStatus.LOCKED, "Shows cannot be published for an inactive theatre.");
         }
+        if (!screen.getTheater().getCity().isActive()) {
+            throw new ResponseStatusException(HttpStatus.LOCKED, "Shows cannot be published in a suspended city.");
+        }
         Show show = Show.builder()
                 .movie(movie)
                 .screen(screen)
@@ -86,7 +90,7 @@ public class ShowService {
 
     public Show getShowById(Long id) {
         Show show = showRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Show not found with id: " + id));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Show not found."));
         if (!isTheatreActive(show))
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Show not found");
         return show;
@@ -164,12 +168,17 @@ public class ShowService {
     private void requireActiveTheatre(Long theatreId) {
         Theater theatre = theaterRepository.findById(theatreId).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Theatre not found"));
-        if (theatre.getStatus() != TheaterStatus.ACTIVE)
+        if (theatre.getStatus() != TheaterStatus.ACTIVE || theatre.getCity() == null || !theatre.getCity().isActive())
             throw new ResponseStatusException(HttpStatus.LOCKED, "This theatre is not active.");
     }
 
     private boolean isTheatreActive(Show show) {
         return show.getScreen() != null && show.getScreen().getTheater() != null
-                && show.getScreen().getTheater().getStatus() == TheaterStatus.ACTIVE;
+                && show.getScreen().getTheater().getStatus() == TheaterStatus.ACTIVE
+                && show.getScreen().getTheater().getCity() != null
+                && show.getScreen().getTheater().getCity().isActive()
+                && (show.getOperationalStatus() == null || "ACTIVE".equals(show.getOperationalStatus()))
+                && (show.getMovie().getStatus() == null || show.getMovie().getStatus() == MovieStatus.ACTIVE
+                || show.getMovie().getStatus() == MovieStatus.UPCOMING);
     }
 }

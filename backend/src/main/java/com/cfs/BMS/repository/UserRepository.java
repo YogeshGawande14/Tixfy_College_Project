@@ -12,6 +12,7 @@ public interface UserRepository extends JpaRepository<User,Long> {
 
    Optional<User> findByEmail(String email);
    boolean existsByEmail(String email);
+   boolean existsByPhone(String phone);
    boolean existsByRoleIgnoreCase(String role);
    @Query("select u from User u where (:excludeUserId is null or u.id <> :excludeUserId) and (lower(u.name) like lower(concat('%', :query, '%')) or lower(u.email) like lower(concat('%', :query, '%'))) order by u.name asc")
    java.util.List<User> searchForInvites(@Param("query") String query, @Param("excludeUserId") Long excludeUserId, Pageable pageable);

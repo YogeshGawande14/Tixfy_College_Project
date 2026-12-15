@@ -21,7 +21,7 @@
 
     <main class="receipt-page-main">
         <div class="receipt-heading">
-            <span class="receipt-check" aria-hidden="true">✓</span>
+            <span class="receipt-check" aria-hidden="true"></span>
             <p class="eyebrow">BOOKING CONFIRMED</p>
             <h1>Your movie night is booked.</h1>
             <p>Keep this ticket handy and show the QR code at the entrance.</p>
@@ -83,7 +83,7 @@
             document.getElementById('receipt-content').innerHTML = `
                 <article class="ticket-card ${statusClass}">
                     <div class="ticket-main">
-                        <div class="ticket-brand-row"><span class="ticket-brand">Tixify<span>✦</span></span><span class="ticket-label">MOVIE TICKET</span></div>
+                        <div class="ticket-brand-row"><span class="ticket-brand">Tixify</span><span class="ticket-label">MOVIE TICKET</span></div>
                         <div class="ticket-status"><span class="ticket-status-dot"></span>${escapeHtml(receipt.status || 'CONFIRMED')}</div>
                         <p class="ticket-kicker">ADMIT ONE · ${escapeHtml(receipt.customerName || 'MOVIEGOER')}</p>
                         <h2>${escapeHtml(receipt.movieTitle || 'Your movie')}</h2>
@@ -134,7 +134,7 @@
                 emailStatus.classList.toggle('is-sent', result.emailSent === true);
                 emailStatus.textContent = result.emailSent
                     ? `Confirmation email and ticket PDF sent to ${user.email}.`
-                    : (result.message || 'Email could not be sent. Check the backend email settings.');
+                    : (result.message || 'Could not send your ticket email right now. Please try again shortly.');
                 button.classList.toggle('is-sent', result.emailSent === true);
                 label.textContent = result.emailSent ? 'Email sent' : 'Try again';
             } catch (error) {

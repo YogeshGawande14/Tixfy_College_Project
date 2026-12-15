@@ -12,7 +12,7 @@ async function apiFetch(url, options) {
         if (token) headers.set('Authorization', `Bearer ${token}`);
         return await fetch(url, { ...request, headers });
     } catch (error) {
-        throw new Error(`Cannot reach the Tixify API at ${API}. Make sure the Spring Boot app is running in IntelliJ and try again.`);
+        throw new Error('Tixify is temporarily unavailable. Please try again shortly.');
     }
 }
 
@@ -74,6 +74,9 @@ const UserAPI = {
     requestPasswordReset: (data) => apiPost('/users/forgot-password', data),
     verifyPasswordResetCode: (data) => apiPost('/users/verify-reset-code', data),
     resetPassword: (data) => apiPost('/users/reset-password', data),
+    sendRegistrationVerificationCode: (data) => apiPost('/users/registration/send-code', data),
+    sendContactVerificationCode: (data) => apiPost('/users/me/verification/send-code', data),
+    verifyContactCode: (data) => apiPost('/users/me/verification/verify-code', data),
     getAll: () => apiGet('/users'),
     getById: (id) => apiGet(`/users/${id}`)
 };
@@ -82,7 +85,11 @@ const PortalAPI = {
     logout: () => apiPost('/auth/logout', {}),
     registerTheatre: (data) => apiPost('/theaters/register', data),
     theatres: (status = 'ALL') => apiGet(`/super-admin/theatres?status=${encodeURIComponent(status)}`),
-    setTheatreStatus: (id, status, rejectionReason = '') => apiPut(`/super-admin/theatres/${encodeURIComponent(id)}/status`, { status, rejectionReason }),
+    setTheatreStatus: (id, status, reason = '') => apiPut(`/super-admin/theatres/${encodeURIComponent(id)}/status`, { status, rejectionReason: status === 'REJECTED' ? reason : '', suspensionReason: status === 'SUSPENDED' ? reason : '' }),
+    movies: () => apiGet('/super-admin/movies'),
+    setMovieStatus: (id, status, reason = '') => apiPut(`/super-admin/movies/${encodeURIComponent(id)}/status`, { status, reason }),
+    cities: () => apiGet('/super-admin/cities'),
+    setCityStatus: (id, status, reason = '') => apiPut(`/super-admin/cities/${encodeURIComponent(id)}/status`, { status, reason }),
     dashboard: () => apiGet('/theatre-admin/dashboard'),
     screens: () => apiGet('/theatre-admin/screens'),
     addScreen: (data) => apiPost('/theatre-admin/screens', data),
@@ -173,6 +180,7 @@ const WatchPartyAPI = {
     searchUsers: (query) => apiGet(`/users/search?query=${encodeURIComponent(query)}`),
     invite: (groupId, data) => apiPost(`/groups/${groupId}/invite`, data),
     pendingInvites: () => apiGet('/invites/pending'),
+    pending: () => apiGet('/invites/pending'),
     respondInvite: (inviteId, data) => apiPost(`/invites/${inviteId}/respond`, data),
     getState: (code) => apiGet(`/groups/${encodeURIComponent(code)}/state`),
     getMessages: (code, afterId) => apiGet(`/groups/${encodeURIComponent(code)}/messages${afterId ? `?afterId=${encodeURIComponent(afterId)}` : ''}`),

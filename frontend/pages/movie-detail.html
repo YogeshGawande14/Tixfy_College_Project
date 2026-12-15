@@ -57,12 +57,6 @@
                 <h3>Booking Summary</h3>
                 <div id="summary-content"></div>
             </div>
-            <div class="booking-phone-field">
-                <label for="booking-phone">Mobile number</label>
-                <input id="booking-phone" type="tel" inputmode="numeric" autocomplete="tel-national"
-                       pattern="[6-9][0-9]{9}" maxlength="10" placeholder="Enter 10-digit mobile number" required>
-                <small>Ticket confirmation SMS with date, time, and seat details will be sent to this number.</small>
-            </div>
             <p id="payment-message" class="payment-message" role="status" aria-live="polite"></p>
             <button class="btn btn-primary btn-block" style="margin-top:1rem;" id="confirm-btn" onclick="confirmBooking()" disabled>Proceed to Pay with Razorpay</button>
             <button class="btn btn-outline btn-block" style="margin-top:.65rem;" id="demo-pay-btn" onclick="startDemoPayment()" disabled>Try Demo Payment · QR</button>
@@ -86,7 +80,7 @@
         </div>
     </div>
 
-    <script src="../js/api.js?v=live-crowd-recommendations"></script>
+    <script src="../js/api.js?v=booking-no-otp-20261215"></script>
     <script src="../js/utils.js?v=auth-nav-20261213"></script>
     <script src="../js/recommendations.js?v=movie-interests"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -128,8 +122,8 @@
                         <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:1rem;">
                             ${movie.genre ? `<span class="badge badge-genre">${movie.genre}</span>` : ''}
                             ${movie.language ? `<span class="badge badge-lang">${movie.language}</span>` : ''}
-                            ${movie.rating ? `<span class="badge badge-rating">⭐ ${movie.rating}</span>` : ''}
-                            ${movie.durationMinutes ? `<span class="badge" style="background:rgba(255,255,255,0.1);color:var(--text-muted);">⏱ ${movie.durationMinutes} min</span>` : ''}
+${movie.rating ? `<span class="badge badge-rating">Rated ${movie.rating}</span>` : ''}
+${movie.durationMinutes ? `<span class="badge">${movie.durationMinutes} min</span>` : ''}
                         </div>
                         <p style="color:var(--text-muted); line-height:1.8; margin-bottom:1rem;">${movie.description || 'No description available.'}</p>
                         ${movie.releaseDate ? `<p style="color:var(--text-muted); font-size:0.9rem;">Release date: ${movie.releaseDate}</p>` : ''}
@@ -198,7 +192,7 @@
                 section.hidden = picks.length === 0;
                 grid.innerHTML = picks.map(item => `
                     <a href="movie-detail.html?id=${encodeURIComponent(item.id)}" class="card movie-card">
-                        <div class="movie-card-poster">${item.posterUrl ? `<img src="${escapeHtml(item.posterUrl)}" alt="${escapeHtml(item.title)} poster" loading="lazy">` : '<span class="poster-placeholder" aria-hidden="true">✦</span>'}</div>
+                        <div class="movie-card-poster">${item.posterUrl ? `<img src="${escapeHtml(item.posterUrl)}" alt="${escapeHtml(item.title)} poster" loading="lazy">` : '<span class="poster-placeholder" aria-hidden="true">Poster unavailable</span>'}</div>
                         <div class="card-body movie-card-body"><h3>${escapeHtml(item.title)}</h3><div class="movie-card-badges">${item.genre ? `<span class="badge badge-genre">${escapeHtml(item.genre)}</span>` : ''}${item.language ? `<span class="badge badge-lang">${escapeHtml(item.language)}</span>` : ''}</div></div>
                     </a>`).join('');
                 grid.querySelectorAll('img').forEach(image => image.addEventListener('error', () => {
@@ -510,7 +504,6 @@
                 const count = selectedTiers.get(tier.tierId) || 0;
                 return count > 0 && (count < (Number(tier.minSeats) || 1) || count > Math.min(maxSeats, Number(tier.maxSeats) || maxSeats));
             });
-            const phone = document.getElementById('booking-phone').value.trim();
             const validSelection = selection.length >= minSeats && selection.length <= maxSeats
                 && !invalidTierCount && (rules.allowCrossTierSelection !== false || selectedTiers.size <= 1);
             if (selectedSeatIds.length === 0) {
@@ -524,9 +517,8 @@
             const total = selection.reduce((sum, seat) => sum + Number(tierForSeat(seat)?.price ?? currentShow.ticketPrice ?? 0), 0);
             const prices = new Set(selection.map(seat => Number(tierForSeat(seat)?.price ?? currentShow.ticketPrice ?? 0)));
             const seatCodes = selection.map(seat => seat.seatNumber).sort().join(', ');
-            const validPhone = /^[6-9][0-9]{9}$/.test(phone);
-            confirmBtn.disabled = !validSelection || !validPhone;
-            demoPayBtn.disabled = !validSelection || !validPhone;
+            confirmBtn.disabled = !validSelection;
+            demoPayBtn.disabled = !validSelection;
             document.getElementById('seat-layout-note').textContent = validSelection
                 ? `${seatCodes} selected`
                 : selectedSeatIds.length < minSeats ? `Select at least ${minSeats} seat${minSeats === 1 ? '' : 's'}` : 'Adjust your selection to continue';
@@ -537,21 +529,13 @@
             `;
         }
 
-        document.getElementById('booking-phone').addEventListener('input', updateSummary);
-
         async function confirmBooking() {
             const user = getLoggedInUser();
             if (!user) { showToast('Please login', 'error'); return; }
             if (selectedSeatIds.length === 0) { showToast('Select at least one seat', 'error'); return; }
 
-            const phoneInput = document.getElementById('booking-phone');
-            const phone = phoneInput.value.trim();
             const paymentMessage = document.getElementById('payment-message');
-            if (!/^[6-9][0-9]{9}$/.test(phone)) {
-                paymentMessage.textContent = 'Enter a valid 10-digit Indian mobile number to continue.';
-                phoneInput.focus();
-                return;
-            }
+            const phone = user.phone || '';
 
             const confirmButton = document.getElementById('confirm-btn');
             confirmButton.disabled = true;
@@ -564,7 +548,6 @@
                         userId: user.id,
                         showId: currentShow.id,
                         selectedSeats: selectedSeatIds,
-                        phone
                     });
                     pendingPaymentSelection = selectionKey;
                     startSeatHoldCountdown();
@@ -590,7 +573,6 @@
                                 razorpay_payment_id: response.razorpay_payment_id,
                                 razorpay_signature: response.razorpay_signature,
                                 bookingId: pendingPaymentOrder.bookingId,
-                                phone
                             });
                             if (!verified?.verified || verified.paymentStatus !== 'PAID')
                                 throw new Error('Payment could not be confirmed. Please retry verification.');

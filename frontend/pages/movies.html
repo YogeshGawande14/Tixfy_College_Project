@@ -239,13 +239,13 @@
           .map(
             (m) => `
             <a href="movie-detail.html?id=${encodeURIComponent(m.id)}" class="card movie-card">
-                    <div class="movie-card-poster">${m.posterUrl ? `<img src="${escapeHtml(m.posterUrl)}" alt="${escapeHtml(m.title)} poster" loading="lazy">` : '<span class="poster-placeholder" aria-hidden="true">✦</span>'}<span class="movie-card-overlay"><span>View film</span></span></div>
+                    <div class="movie-card-poster">${m.posterUrl ? `<img src="${escapeHtml(m.posterUrl)}" alt="${escapeHtml(m.title)} poster" loading="lazy">` : '<span class="poster-placeholder" aria-hidden="true">Poster unavailable</span>'}<span class="movie-card-overlay"><span>View film</span></span></div>
                     <div class="card-body movie-card-body">
-                        <div class="movie-card-heading"><h3>${escapeHtml(m.title)}</h3>${m.rating ? `<span class="movie-rating">★ ${escapeHtml(m.rating)}</span>` : ""}</div>
+                        <div class="movie-card-heading"><h3>${escapeHtml(m.title)}</h3>${m.rating ? `<span class="movie-rating">Rated ${escapeHtml(m.rating)}</span>` : ""}</div>
                         <p class="movie-card-description">${escapeHtml(m.description || "Discover this film at a cinema near you.")}</p>
                         <div class="movie-card-badges">${m.genre ? `<span class="badge badge-genre">${escapeHtml(m.genre)}</span>` : ""}${m.language ? `<span class="badge badge-lang">${escapeHtml(m.language)}</span>` : ""}</div>
                     </div>
-                    <div class="card-footer movie-card-footer"><span>${m.durationMinutes ? `${escapeHtml(m.durationMinutes)} min` : "Now showing"}</span><span class="movie-card-cta">Book tickets <b>→</b></span></div>
+                    <div class="card-footer movie-card-footer"><span>${m.durationMinutes ? `${escapeHtml(m.durationMinutes)} min` : "Now showing"}</span><span class="movie-card-cta">Book tickets</span></div>
                 </a>
             `,
           )

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f4f7fb">
     <title>Theatre Partner Portal - Tixify</title>
-    <link rel="stylesheet" href="../css/style.css?v=layout-motion-20261214">
+    <link rel="stylesheet" href="../css/style.css?v=row-seat-pricing-20261215">
 </head>
 <body class="portal-page" data-portal-page="theatre-admin">
     <nav class="navbar">
@@ -55,7 +55,13 @@
                 <form id="theatre-screen-form" class="portal-form">
                     <input id="theatre-screen-id" type="hidden">
                     <div class="portal-form-grid"><div class="form-group"><label for="theatre-screen-name">Screen name</label><input id="theatre-screen-name" required maxlength="80"></div><div class="form-group"><label for="theatre-screen-seats">Seat count</label><input id="theatre-screen-seats" type="number" min="1" max="400" required></div></div>
-                    <div class="form-group"><label for="theatre-screen-layout">Custom seat layout (optional)</label><textarea id="theatre-screen-layout" rows="10" placeholder='{"tiers":[{"tierId":"section-a","name":"Section A","price":180,"color":"#2563eb","rows":["A","B"],"seatsPerRow":10,"minSeats":1,"maxSeats":10}],"bookingRules":{"maxSeatsPerBooking":10,"minSeatsRequired":1,"allowCrossTierSelection":true,"preventSingleSeatGap":true,"seatHoldTimeoutSeconds":600},"blockedSeats":[]}'></textarea><small class="portal-form-hint">Set each section's rows, seats per row, price and color. Seat count must equal the layout total. Leave blank for the default 10-seat rows.</small></div>
+                    <div class="form-group">
+                        <label>Seat rows and prices</label>
+                        <p class="portal-form-hint">Create price sections and assign rows. Rows in the same section share its ticket price.</p>
+                        <div id="theatre-screen-tier-editor" class="screen-tier-editor" aria-live="polite"></div>
+                        <div class="screen-tier-toolbar"><button class="btn btn-outline btn-sm" id="add-screen-tier" type="button">Add price section</button><span id="screen-tier-summary" class="portal-form-hint">No custom row prices. The show’s base ticket price will be used.</span></div>
+                        <input id="theatre-screen-layout" type="hidden">
+                    </div>
                     <p class="portal-form-hint">Layout rules are checked by the server when a customer starts checkout.</p>
                     <p class="portal-form-error" id="theatre-screen-error" aria-live="polite"></p>
                     <div style="display:flex;gap:.6rem;flex-wrap:wrap"><button class="btn btn-primary" id="theatre-screen-save" type="submit">Add screen</button><button class="btn btn-outline" id="theatre-screen-cancel-edit" type="button" hidden>Cancel edit</button></div>
@@ -71,6 +77,6 @@
     </main>
     <script src="../js/api.js?v=theatre-portals-20261213"></script>
     <script src="../js/utils.js?v=auth-nav-20261213"></script>
-    <script src="../js/theatre-portals.js?v=theatre-portals-20261213"></script>
+    <script src="../js/theatre-portals.js?v=row-seat-pricing-20261215"></script>
 </body>
 </html>

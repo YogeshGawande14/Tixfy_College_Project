@@ -9,7 +9,10 @@
   let messageCursor = 0;
   let refreshTimer = null;
   let pollTimer = null;
+  let inviteTimer = null;
+  let groupRefreshInFlight = false;
   let searchTimer = null;
+  let friendSearchSequence = 0;
 
   const $ = (id) => document.getElementById(id);
   const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -80,7 +83,7 @@
   $('refresh-invites').addEventListener('click', loadInvites);
   async function loadInvites() {
     try {
-      const invites = await WatchPartyAPI.pending();
+      const invites = await WatchPartyAPI.pendingInvites();
       $('pending-count').textContent = invites.length;
       $('pending-invites').innerHTML = invites.length ? invites.map(invite => `
         <article class="watch-party-invite" data-invite="${invite.inviteId}">
@@ -116,15 +119,20 @@
       await refreshGroup();
       await loadPolls();
       clearInterval(refreshTimer);
-      refreshTimer = setInterval(() => refreshGroup(true), 2500);
+      refreshTimer = setInterval(() => { if (!document.hidden) refreshGroup(true); }, 2500);
       clearInterval(pollTimer);
-      pollTimer = setInterval(loadPolls, 5000);
+      pollTimer = setInterval(() => { if (!document.hidden) loadPolls(); }, 5000);
     } catch (error) { notice(error.message, 'error'); }
   }
 
   async function refreshGroup(silent = false) {
+    if (!groupCode) return false;
+    if (groupRefreshInFlight) return true;
+    groupRefreshInFlight = true;
+    const requestedCode = groupCode;
     try {
-      groupState = await WatchPartyAPI.getState(groupCode);
+      groupState = await WatchPartyAPI.getState(requestedCode);
+      if (requestedCode !== groupCode) return false;
       const group = groupState.group;
       $('group-title').textContent = group.groupName;
       $('group-meta').textContent = `${group.movieTitle} · ${group.theaterName} · ${group.showDate} at ${group.showTime}`;
@@ -144,10 +152,33 @@
         $('seat-preference').value = me.selectedSeats?.join(', ') || '';
         $('friend-search').closest('.watch-party-invite-box').hidden = me.role !== 'HOST';
       }
-      renderMessages(groupState.messages || []);
+      const newMessages = await WatchPartyAPI.getMessages(requestedCode, messageCursor || null);
+      if (requestedCode !== groupCode) return false;
+      renderMessages(newMessages);
+      const syncStatus = $('watch-party-sync-status');
+      syncStatus.querySelector('span').textContent = `Synced ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+      syncStatus.classList.remove('is-error');
       if (!silent) notice('Watch Party loaded.', 'success');
-    } catch (error) { if (!silent) notice(error.message, 'error'); }
+      return true;
+    } catch (error) {
+      $('watch-party-sync-status').querySelector('span').textContent = 'Reconnecting…';
+      $('watch-party-sync-status').classList.add('is-error');
+      if (!silent) notice(error.message, 'error');
+      return false;
+    } finally {
+      groupRefreshInFlight = false;
+    }
   }
+
+  $('refresh-party').addEventListener('click', async () => {
+    if (!await refreshGroup(true)) {
+      notice('Could not refresh this Watch Party. Retrying automatically.', 'error');
+      return;
+    }
+    await loadPolls();
+    await loadInvites();
+    notice('Watch Party updated.', 'success');
+  });
 
   function renderMessages(messages) {
     const root = $('group-chat');
@@ -189,17 +220,19 @@
     searchTimer = setTimeout(searchFriends, 350);
   });
   async function searchFriends() {
+    const requestSequence = ++friendSearchSequence;
     const query = $('friend-search').value.trim();
     if (query.length < 2) { $('friend-results').innerHTML = '<p class="watch-party-muted">Type at least 2 characters to find users.</p>'; return; }
     try {
       const friends = await WatchPartyAPI.searchUsers(query);
+      if (requestSequence !== friendSearchSequence) return;
       $('friend-results').innerHTML = friends.length ? friends.map(friend => `<label class="watch-party-friend"><input type="checkbox" value="${friend.id}" ${selectedFriends.has(Number(friend.id)) ? 'checked' : ''}><span>${escapeHtml(friend.name)}</span></label>`).join('') : '<p class="watch-party-muted">No matching Tixify users.</p>';
       $('friend-results').querySelectorAll('input').forEach(box => box.addEventListener('change', () => {
         const id = Number(box.value);
         if (box.checked) selectedFriends.set(id, true); else selectedFriends.delete(id);
         $('send-invites').disabled = selectedFriends.size === 0;
       }));
-    } catch (error) { $('friend-results').innerHTML = `<p class="watch-party-muted">${escapeHtml(error.message)}</p>`; }
+    } catch (error) { if (requestSequence === friendSearchSequence) $('friend-results').innerHTML = `<p class="watch-party-muted">${escapeHtml(error.message)}</p>`; }
   }
   $('send-invites').addEventListener('click', async () => {
     try {
@@ -248,7 +281,35 @@
     catch { notice(`Share this code: ${$('group-code').textContent}`, 'info'); }
   });
 
+  $('share-group-link').addEventListener('click', async () => {
+    const inviteUrl = new URL(`watch-parties.html?code=${encodeURIComponent(groupCode)}`, location.href).href;
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      notice('Invite link copied. Friends can open it after signing in.', 'success');
+    } catch {
+      notice(`Share this link: ${inviteUrl}`, 'info');
+    }
+  });
+
   loadMovies();
   loadInvites();
+  inviteTimer = setInterval(() => {
+    if (!document.hidden) loadInvites();
+  }, 15000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      loadInvites();
+      if (groupCode) {
+        refreshGroup(true);
+        loadPolls();
+      }
+    }
+  });
+  window.addEventListener('pagehide', () => {
+    clearInterval(refreshTimer);
+    clearInterval(pollTimer);
+    clearInterval(inviteTimer);
+    clearTimeout(searchTimer);
+  }, { once: true });
   if (groupCode) openGroup(groupCode);
 })();

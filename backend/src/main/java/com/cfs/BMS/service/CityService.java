@@ -29,12 +29,14 @@ public class CityService {
 
     public List<City> getAllCities()
     {
-        return cityRepository.findAll();
+        return cityRepository.findAll().stream().filter(City::isActive).toList();
     }
 
     public City getCityById(Long id)
     {
-        return cityRepository.findById(id)
-                .orElseThrow(()->new RuntimeException("City not found with id: "+id));
+        City city = cityRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "City not found."));
+        if (!city.isActive()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "City not found.");
+        return city;
     }
 }
