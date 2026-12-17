@@ -3,9 +3,12 @@ import { Layout, ProtectedRoute } from './components';
 import { AuthProvider } from './context/AuthContext';
 import { CityProvider } from './context/CityContext';
 import { ToastProvider } from './context/ToastContext';
+import { BookingsPage } from './pages/BookingsPage';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
+import { MovieDetailPage } from './pages/MovieDetailPage';
 import { MoviesPage } from './pages/MoviesPage';
+import { ReceiptPage } from './pages/ReceiptPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { TheatersPage } from './pages/TheatersPage';
 
@@ -40,7 +43,7 @@ export default function App() {
                 path="/movie-detail"
                 element={
                   <ProtectedRoute>
-                    <PlaceholderPage title="Movie Detail" />
+                    <MovieDetailPage />
                   </ProtectedRoute>
                 }
               />
@@ -56,7 +59,7 @@ export default function App() {
                 path="/bookings"
                 element={
                   <ProtectedRoute>
-                    <PlaceholderPage title="My Bookings" />
+                    <BookingsPage />
                   </ProtectedRoute>
                 }
               />
@@ -64,7 +67,7 @@ export default function App() {
                 path="/receipt"
                 element={
                   <ProtectedRoute>
-                    <PlaceholderPage title="Booking Receipt" />
+                    <ReceiptPage />
                   </ProtectedRoute>
                 }
               />
