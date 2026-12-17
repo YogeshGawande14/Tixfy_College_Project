@@ -121,7 +121,7 @@ public class BookingService {
 
     public List<Booking> getBookingByUser(Long userId)
     {
-        return bookingRepository.findByUserId(userId);
+        return bookingRepository.findByUserIdOrderByBookedAtDesc(userId);
     }
 
     @Transactional
