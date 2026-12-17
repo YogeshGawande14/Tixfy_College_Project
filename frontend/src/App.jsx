@@ -3,6 +3,11 @@ import { Layout, ProtectedRoute } from './components';
 import { AuthProvider } from './context/AuthContext';
 import { CityProvider } from './context/CityContext';
 import { ToastProvider } from './context/ToastContext';
+import { HomePage } from './pages/HomePage';
+import { LoginPage } from './pages/LoginPage';
+import { MoviesPage } from './pages/MoviesPage';
+import { RegisterPage } from './pages/RegisterPage';
+import { TheatersPage } from './pages/TheatersPage';
 
 function PlaceholderPage({ title, bodyClass = '' }) {
   return (
@@ -22,12 +27,12 @@ export default function App() {
         <CityProvider>
           <BrowserRouter>
             <Routes>
-              <Route path="/" element={<PlaceholderPage title="Tixify Home" bodyClass="page-home" />} />
+              <Route path="/" element={<HomePage />} />
               <Route
                 path="/movies"
                 element={
                   <ProtectedRoute>
-                    <PlaceholderPage title="Movies" bodyClass="page-movies" />
+                    <MoviesPage />
                   </ProtectedRoute>
                 }
               />
@@ -43,7 +48,7 @@ export default function App() {
                 path="/theaters"
                 element={
                   <ProtectedRoute>
-                    <PlaceholderPage title="Theaters" />
+                    <TheatersPage />
                   </ProtectedRoute>
                 }
               />
@@ -71,8 +76,8 @@ export default function App() {
                   </ProtectedRoute>
                 }
               />
-              <Route path="/login" element={<PlaceholderPage title="Login" />} />
-              <Route path="/register" element={<PlaceholderPage title="Register" />} />
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/register" element={<RegisterPage />} />
               <Route
                 path="/admin"
                 element={
