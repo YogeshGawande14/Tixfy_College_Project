@@ -16,6 +16,7 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     java.util.Optional<Booking> findByTicketTokenForUpdate(@Param("ticketToken") String ticketToken);
 
     List<Booking> findByUserId(Long userId);
+    List<Booking> findByUserIdOrderByBookedAtDesc(Long userId);
     java.util.Optional<Booking> findByIdAndUserId(Long id, Long userId);
     List<Booking> findByShowId(Long showId);
     List<Booking> findByShow_Screen_Theater_IdOrderByBookedAtDesc(Long theaterId);

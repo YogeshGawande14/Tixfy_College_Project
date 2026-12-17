@@ -10,10 +10,12 @@ import java.util.List;
 public interface ShowRepository extends JpaRepository<Show,Long> {
     
   List<Show> findByMovieId(Long MovieId);
+  List<Show> findByMovieIdAndShowDateGreaterThanEqualOrderByShowDateAscStartTimeAsc(Long movieId, LocalDate fromDate);
   List<Show> findByScreen_Theater_City_Id(Long cityId);
   boolean existsByMovieId(Long movieId);
   List<Show> findByScreenId(Long screenId);
   List<Show> findByMovieIdAndShowDate(Long movieId, LocalDate showDate);
+  List<Show> findByMovieIdAndShowDateOrderByStartTimeAsc(Long movieId, LocalDate showDate);
   List<Show> findByScreenIdAndShowDate(Long screenId, LocalDate showDate);
   boolean existsByScreenIdAndMovieIdAndShowDateAndStartTime(Long screenId, Long movieId, LocalDate showDate, java.time.LocalTime startTime);
   List<Show> findByScreen_Theater_City_IdAndShowDateGreaterThanEqualOrderByShowDateAscStartTimeAsc(Long cityId, LocalDate fromDate);

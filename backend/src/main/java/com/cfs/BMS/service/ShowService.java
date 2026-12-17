@@ -108,11 +108,13 @@ public class ShowService {
     }
 
     public List<Show> getShowByMovie(Long movieId) {
-        return showRepository.findByMovieId(movieId).stream().filter(this::isTheatreActive).toList();
+        return showRepository.findByMovieIdAndShowDateGreaterThanEqualOrderByShowDateAscStartTimeAsc(movieId, LocalDate.now())
+                .stream().filter(this::isTheatreActive).toList();
     }
 
     public List<Show> getShowByMovieAndDate(Long movieId, LocalDate date) {
-        return showRepository.findByMovieIdAndShowDate(movieId, date).stream().filter(this::isTheatreActive).toList();
+        return showRepository.findByMovieIdAndShowDateOrderByStartTimeAsc(movieId, date)
+                .stream().filter(this::isTheatreActive).toList();
     }
 
     public List<Show> getUpcomingShowsByCity(Long cityId) {
