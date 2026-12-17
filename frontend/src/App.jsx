@@ -1,14 +1,17 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { Layout, ProtectedRoute } from './components';
 import { AuthProvider } from './context/AuthContext';
 import { CityProvider } from './context/CityContext';
 import { ToastProvider } from './context/ToastContext';
 
-function PlaceholderPage({ title }) {
+function PlaceholderPage({ title, bodyClass = '' }) {
   return (
-    <main style={{ padding: '3rem 1.5rem', textAlign: 'center' }}>
-      <h1>{title}</h1>
-      <p>React migration in progress.</p>
-    </main>
+    <Layout bodyClass={bodyClass}>
+      <main style={{ padding: '3rem 1.5rem', textAlign: 'center' }}>
+        <h1>{title}</h1>
+        <p>React migration in progress.</p>
+      </main>
+    </Layout>
   );
 }
 
@@ -19,19 +22,75 @@ export default function App() {
         <CityProvider>
           <BrowserRouter>
             <Routes>
-              <Route path="/" element={<PlaceholderPage title="Tixify Home" />} />
-              <Route path="/movies" element={<PlaceholderPage title="Movies" />} />
-              <Route path="/movie-detail" element={<PlaceholderPage title="Movie Detail" />} />
-              <Route path="/theaters" element={<PlaceholderPage title="Theaters" />} />
-              <Route path="/bookings" element={<PlaceholderPage title="My Bookings" />} />
-              <Route path="/receipt" element={<PlaceholderPage title="Booking Receipt" />} />
-              <Route path="/watch-parties" element={<PlaceholderPage title="Watch Parties" />} />
+              <Route path="/" element={<PlaceholderPage title="Tixify Home" bodyClass="page-home" />} />
+              <Route
+                path="/movies"
+                element={
+                  <ProtectedRoute>
+                    <PlaceholderPage title="Movies" bodyClass="page-movies" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/movie-detail"
+                element={
+                  <ProtectedRoute>
+                    <PlaceholderPage title="Movie Detail" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/theaters"
+                element={
+                  <ProtectedRoute>
+                    <PlaceholderPage title="Theaters" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/bookings"
+                element={
+                  <ProtectedRoute>
+                    <PlaceholderPage title="My Bookings" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/receipt"
+                element={
+                  <ProtectedRoute>
+                    <PlaceholderPage title="Booking Receipt" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/watch-parties"
+                element={
+                  <ProtectedRoute>
+                    <PlaceholderPage title="Watch Parties" />
+                  </ProtectedRoute>
+                }
+              />
               <Route path="/login" element={<PlaceholderPage title="Login" />} />
               <Route path="/register" element={<PlaceholderPage title="Register" />} />
-              <Route path="/admin" element={<PlaceholderPage title="Admin" />} />
+              <Route
+                path="/admin"
+                element={
+                  <ProtectedRoute mode="admin">
+                    <PlaceholderPage title="Admin" />
+                  </ProtectedRoute>
+                }
+              />
               <Route path="/admin-login" element={<PlaceholderPage title="Admin Login" />} />
               <Route path="/admin-register" element={<PlaceholderPage title="Admin Register" />} />
-              <Route path="/super-admin" element={<PlaceholderPage title="Super Admin" />} />
+              <Route
+                path="/super-admin"
+                element={
+                  <ProtectedRoute mode="admin">
+                    <PlaceholderPage title="Super Admin" />
+                  </ProtectedRoute>
+                }
+              />
               <Route path="/theatre-admin" element={<PlaceholderPage title="Theatre Admin" />} />
               <Route
                 path="/theatre-registration"
