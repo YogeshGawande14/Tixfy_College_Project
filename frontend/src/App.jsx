@@ -11,6 +11,7 @@ import { MoviesPage } from './pages/MoviesPage';
 import { ReceiptPage } from './pages/ReceiptPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { TheatersPage } from './pages/TheatersPage';
+import { WatchPartiesPage } from './pages/WatchPartiesPage';
 
 function PlaceholderPage({ title, bodyClass = '' }) {
   return (
@@ -75,7 +76,7 @@ export default function App() {
                 path="/watch-parties"
                 element={
                   <ProtectedRoute>
-                    <PlaceholderPage title="Watch Parties" />
+                    <WatchPartiesPage />
                   </ProtectedRoute>
                 }
               />
