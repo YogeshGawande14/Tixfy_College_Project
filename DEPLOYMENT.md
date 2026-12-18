@@ -49,6 +49,8 @@ This guide walks through deploying **Tixify** at **₹0** using:
 | `CORS_ALLOWED_ORIGINS` | **Yes** | Your Vercel URL, e.g. `https://tixify.vercel.app` (temporarily `*` before Vercel is created, then update) |
 | `DDL_AUTO` | Optional | `update` (default; switch to `validate` after initial table creation if desired) |
 | `DEMO_DATA_ENABLED` | Optional | `true` for initial demo cities/shows, or `false` for clean production |
+| `DEMO_PAYMENT_ENABLED` | Optional | `true` for academic demo QR checkout; set `false` in real-money production |
+| `SETUP_TOKEN` | Recommended | Secret one-time token required in `X-Admin-Setup-Token` header for `/api/users/admin/register` |
 | `EMAIL_ENABLED` | Optional | `true` or `false` |
 | `MAIL_HOST` | If email on | `smtp.gmail.com` |
 | `MAIL_PORT` | If email on | `587` |
@@ -68,6 +70,14 @@ This guide walks through deploying **Tixify** at **₹0** using:
    ```json
    {"application":"Tixify","status":"UP","database":"UP"}
    ```
+8. **Create the first Super Admin securely** (if `SETUP_TOKEN` is set in Render, do **not** put it in any URL; send it in the `X-Admin-Setup-Token` header once):
+   ```bash
+   curl -X POST "https://<your-render-service>.onrender.com/api/users/admin/register" \
+     -H "Content-Type: application/json" \
+     -H "X-Admin-Setup-Token: <YOUR_SETUP_TOKEN>" \
+     -d '{"name":"Admin","email":"admin@example.com","phone":"9876543210","password":"<MIN_8_CHAR_PASSWORD>"}'
+   ```
+   Once created, `isAdminSetupAvailable()` becomes `false` permanently and `/admin-register` cannot be reused.
 
 ---
 

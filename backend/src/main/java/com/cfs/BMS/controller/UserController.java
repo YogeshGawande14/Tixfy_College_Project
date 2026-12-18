@@ -65,8 +65,10 @@ public class UserController {
     }
 
     @PostMapping("/admin/register")
-    public ResponseEntity<User> registerFirstAdmin(@RequestBody UserRequest request) {
-        return ResponseEntity.status(201).body(userService.registerFirstAdmin(request));
+    public ResponseEntity<User> registerFirstAdmin(
+            @RequestBody UserRequest request,
+            @RequestHeader(value = "X-Admin-Setup-Token", required = false) String setupToken) {
+        return ResponseEntity.status(201).body(userService.registerFirstAdmin(request, setupToken));
     }
 
     @PostMapping("/login")

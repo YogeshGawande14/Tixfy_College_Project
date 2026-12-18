@@ -36,7 +36,7 @@ public class CorsConfig  {
                 registry.addMapping("/api/**")
                         .allowedOriginPatterns(finalPatterns)
                         .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
-                        .allowedHeaders("Authorization", "Content-Type");
+                        .allowedHeaders("Authorization", "Content-Type", "X-Admin-Setup-Token");
             };
 
             @Override

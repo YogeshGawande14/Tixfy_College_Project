@@ -119,7 +119,7 @@ export function BookingsPage() {
                         >
                           View receipt
                         </Link>
-                        {b.status === 'CONFIRMED' && (
+                        {b.status === 'CONFIRMED' && b.paymentStatus !== 'PAID' && (
                           <button
                             type="button"
                             className="btn btn-sm btn-danger"

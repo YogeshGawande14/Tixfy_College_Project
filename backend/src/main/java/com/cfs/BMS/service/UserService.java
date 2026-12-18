@@ -5,12 +5,15 @@ import com.cfs.BMS.dto.UserRequest;
 import com.cfs.BMS.entity.User;
 import com.cfs.BMS.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.List;
 import java.util.Locale;
 
@@ -21,6 +24,9 @@ public class UserService {
     private final UserRepository userRepository;
     private final ContactVerificationService contactVerificationService;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+
+    @Value("${tixify.admin.setup-token:}")
+    private String adminSetupToken;
 
     @Transactional(noRollbackFor = ResponseStatusException.class)
     public User register(UserRequest request) {
@@ -59,11 +65,20 @@ public class UserService {
                 && !userRepository.existsByRoleIgnoreCase("SUPER_ADMIN");
     }
 
-    public synchronized User registerFirstAdmin(UserRequest request) {
-        validateCredentials(request);
+    public synchronized User registerFirstAdmin(UserRequest request, String setupToken) {
         if (!isAdminSetupAvailable()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "An admin account is already set up.");
         }
+        if (adminSetupToken != null && !adminSetupToken.isBlank()) {
+            byte[] expected = adminSetupToken.trim().getBytes(StandardCharsets.UTF_8);
+            byte[] provided = setupToken == null
+                    ? new byte[0]
+                    : setupToken.trim().getBytes(StandardCharsets.UTF_8);
+            if (!MessageDigest.isEqual(expected, provided)) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Invalid or missing admin setup token.");
+            }
+        }
+        validateCredentials(request);
 
         String email = normalizeEmail(request.getEmail());
         var existingUser = userRepository.findByEmail(email);
@@ -143,6 +158,9 @@ public class UserService {
                 || request.getEmail() == null || request.getEmail().isBlank()
                 || request.getPassword() == null || request.getPassword().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Name, email, and password are required.");
+        }
+        if (request.getPassword().length() < 8) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password must be at least 8 characters.");
         }
     }
 
