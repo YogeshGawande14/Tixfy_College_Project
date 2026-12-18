@@ -1,6 +1,11 @@
 const API_HOST = window.location.hostname || 'localhost';
-const ENV_API_BASE = import.meta.env.VITE_API_BASE_URL
-  ? import.meta.env.VITE_API_BASE_URL.replace(/\/+$/, '')
+const rawEnvApiBase = import.meta.env.VITE_API_BASE_URL
+  ? import.meta.env.VITE_API_BASE_URL.trim().replace(/\/+$/, '')
+  : '';
+const ENV_API_BASE = rawEnvApiBase
+  ? rawEnvApiBase.endsWith('/api')
+    ? rawEnvApiBase
+    : `${rawEnvApiBase}/api`
   : '';
 
 export const API_BASE =
