@@ -54,9 +54,9 @@ export function ReceiptPage() {
     setNotFound(false);
     setErrorMessage('');
 
-    BookingAPI.getReceipt(receiptId)
-      .then((data) => {
-        if (!cancelled) setReceipt(data);
+    Promise.all([BookingAPI.getReceipt(receiptId), BookingAPI.getById(receiptId)])
+      .then(([data, booking]) => {
+        if (!cancelled) setReceipt({ ...data, paymentId: booking.razorpayPaymentId });
       })
       .catch((err) => {
         if (!cancelled) setErrorMessage(err.message || 'Could not load this ticket.');
@@ -236,6 +236,9 @@ export function ReceiptPage() {
                   </div>
                 </div>
                 <p className="ticket-booked-at">Booked {bookedAt}</p>
+                {receipt.paymentId && (
+                  <p className="ticket-booked-at">Payment ID {receipt.paymentId}</p>
+                )}
               </div>
               <aside className="ticket-qr-panel">
                 <div className="ticket-qr-frame">
