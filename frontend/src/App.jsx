@@ -1,8 +1,11 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { Layout, ProtectedRoute } from './components';
+import { ProtectedRoute } from './components';
 import { AuthProvider } from './context/AuthContext';
 import { CityProvider } from './context/CityContext';
 import { ToastProvider } from './context/ToastContext';
+import { AdminLoginPage } from './pages/AdminLoginPage';
+import { AdminPage } from './pages/AdminPage';
+import { AdminRegisterPage } from './pages/AdminRegisterPage';
 import { BookingsPage } from './pages/BookingsPage';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
@@ -10,19 +13,11 @@ import { MovieDetailPage } from './pages/MovieDetailPage';
 import { MoviesPage } from './pages/MoviesPage';
 import { ReceiptPage } from './pages/ReceiptPage';
 import { RegisterPage } from './pages/RegisterPage';
+import { SuperAdminPage } from './pages/SuperAdminPage';
 import { TheatersPage } from './pages/TheatersPage';
+import { TheatreAdminPage } from './pages/TheatreAdminPage';
+import { TheatreRegistrationPage } from './pages/TheatreRegistrationPage';
 import { WatchPartiesPage } from './pages/WatchPartiesPage';
-
-function PlaceholderPage({ title, bodyClass = '' }) {
-  return (
-    <Layout bodyClass={bodyClass}>
-      <main style={{ padding: '3rem 1.5rem', textAlign: 'center' }}>
-        <h1>{title}</h1>
-        <p>React migration in progress.</p>
-      </main>
-    </Layout>
-  );
-}
 
 export default function App() {
   return (
@@ -86,25 +81,22 @@ export default function App() {
                 path="/admin"
                 element={
                   <ProtectedRoute mode="admin">
-                    <PlaceholderPage title="Admin" />
+                    <AdminPage />
                   </ProtectedRoute>
                 }
               />
-              <Route path="/admin-login" element={<PlaceholderPage title="Admin Login" />} />
-              <Route path="/admin-register" element={<PlaceholderPage title="Admin Register" />} />
+              <Route path="/admin-login" element={<AdminLoginPage />} />
+              <Route path="/admin-register" element={<AdminRegisterPage />} />
               <Route
                 path="/super-admin"
                 element={
                   <ProtectedRoute mode="admin">
-                    <PlaceholderPage title="Super Admin" />
+                    <SuperAdminPage />
                   </ProtectedRoute>
                 }
               />
-              <Route path="/theatre-admin" element={<PlaceholderPage title="Theatre Admin" />} />
-              <Route
-                path="/theatre-registration"
-                element={<PlaceholderPage title="Theatre Registration" />}
-              />
+              <Route path="/theatre-admin" element={<TheatreAdminPage />} />
+              <Route path="/theatre-registration" element={<TheatreRegistrationPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </BrowserRouter>
