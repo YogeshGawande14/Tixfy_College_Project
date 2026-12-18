@@ -1,7 +1,11 @@
 const API_HOST = window.location.hostname || 'localhost';
+const ENV_API_BASE = import.meta.env.VITE_API_BASE_URL
+  ? import.meta.env.VITE_API_BASE_URL.replace(/\/+$/, '')
+  : '';
 
 export const API_BASE =
   window.TIXIFY_API_BASE ||
+  ENV_API_BASE ||
   (window.location.port === '8081'
     ? `${window.location.origin}/api`
     : `${window.location.protocol === 'https:' ? 'https:' : 'http:'}//${API_HOST}:8081/api`);
