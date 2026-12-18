@@ -2684,3 +2684,37 @@ body :is(.logo .logo-wordmark,.logo .logo-tix,.logo .logo-ify) { animation:none 
 @media(prefers-reduced-motion:reduce) {
     *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
 }
+.tixify-pay-overlay { z-index:2100; }
+.tixify-pay-modal { width:min(520px,calc(100vw - 2rem)); max-height:min(90vh,860px); overflow:auto; padding:clamp(1.2rem,4vw,2rem); color:#f8fafc; background:linear-gradient(150deg,#171a23,#0c0e13) !important; border:1px solid rgba(148,163,184,.2); border-radius:22px; box-shadow:0 28px 90px rgba(0,0,0,.58); }
+.tixify-pay-brand { display:flex; align-items:center; justify-content:center; gap:.75rem; margin:0 auto 1rem; }
+.tixify-pay-brand svg { width:42px; height:42px; flex:none; fill:#f43f5e; }
+.tixify-pay-brand svg path { fill:none; stroke:#fff; stroke-width:2.8; stroke-linecap:round; stroke-linejoin:round; }
+.tixify-pay-brand span { display:grid; gap:.16rem; text-align:left; }
+.tixify-pay-brand strong { color:#fff; font-size:1.2rem; }
+.tixify-pay-brand small { color:#94a3b8; font-size:.72rem; }
+.tixify-pay-test-note { width:max-content; max-width:100%; margin:0 auto 1rem; padding:.32rem .6rem; border:1px solid rgba(251,191,36,.25); border-radius:999px; background:rgba(251,191,36,.08); color:#fcd34d; font-size:.65rem; font-weight:800; letter-spacing:.07em; }
+.tixify-pay-summary { display:grid; gap:.55rem; padding:1rem; border:1px solid rgba(148,163,184,.14); border-radius:14px; background:rgba(255,255,255,.035); text-align:left; }
+.tixify-pay-summary > div { display:flex; justify-content:space-between; gap:1rem; font-size:.78rem; }
+.tixify-pay-summary span { color:#94a3b8; }
+.tixify-pay-summary strong { color:#e2e8f0; text-align:right; }
+.tixify-pay-summary .tixify-pay-total { margin-top:.25rem; padding-top:.65rem; border-top:1px solid rgba(148,163,184,.14); font-size:.92rem; }
+.tixify-pay-total strong { color:#fff; font-size:1.1rem; }
+.tixify-pay-qr-frame { display:grid; width:218px; min-height:218px; margin:1rem auto .5rem; place-items:center; padding:12px; border-radius:16px; background:#fff; }
+.tixify-pay-qr-frame img,.tixify-pay-qr-frame canvas { display:block; width:190px; max-width:100%; height:auto; }
+.tixify-pay-countdown { margin:.65rem 0 .55rem; color:#e2e8f0; font-size:.86rem; font-weight:700; }
+.tixify-pay-progress { height:4px; overflow:hidden; border-radius:9px; background:rgba(148,163,184,.18); }
+.tixify-pay-progress span { display:block; width:100%; height:100%; transform-origin:left; background:linear-gradient(90deg,#f43f5e,#fb7185); animation:tixify-pay-scan 10s linear forwards; }
+@keyframes tixify-pay-scan { from { transform:scaleX(1); } to { transform:scaleX(0); } }
+.tixify-pay-cancel { display:block; width:100%; margin-top:1rem; border-color:rgba(148,163,184,.22); color:#cbd5e1; }
+.tixify-pay-success,.tixify-pay-error { padding:2rem .5rem 1rem; text-align:center; }
+.tixify-pay-check { display:grid; width:64px; height:64px; margin:0 auto 1rem; place-items:center; border-radius:50%; background:#14532d; color:#86efac; font-size:2.2rem; animation:tixify-pay-pop .35s ease-out; }
+.tixify-pay-success h2,.tixify-pay-error h2 { margin:.4rem 0; color:#f8fafc; }
+.tixify-pay-success p,.tixify-pay-error p { color:#cbd5e1; font-size:.84rem; overflow-wrap:anywhere; }
+.tixify-pay-success small { color:#94a3b8; }
+.tixify-pay-launch { display:grid; justify-items:center; gap:.15rem; min-height:48px; color:#f8fafc; background:#20232c; border-color:rgba(148,163,184,.25); }
+.tixify-pay-launch small { color:#fcd34d; font-size:.67rem; font-weight:700; }
+@keyframes tixify-pay-pop { from { opacity:0; transform:scale(.7); } to { opacity:1; transform:scale(1); } }
+@media(prefers-reduced-motion:reduce) { .tixify-pay-progress span,.tixify-pay-check { animation:none; } }
+.seat.promo-seat { position:relative; border-color:#f59e0b !important; box-shadow:0 0 0 2px rgba(245,158,11,.18); }
+.seat.promo-seat::after { content:"₹1"; position:absolute; top:-9px; right:-9px; padding:1px 4px; border-radius:999px; background:#f59e0b; color:#111827; font-size:.55rem; line-height:1.2; font-weight:900; }
+.promo-seat-note { display:block; margin-top:.2rem; color:#a16207; font-weight:700; }

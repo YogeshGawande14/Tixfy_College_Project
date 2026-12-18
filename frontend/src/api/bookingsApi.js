@@ -14,4 +14,5 @@ export const PaymentAPI = {
   createOrder: (data) => apiPost('/payments/razorpay/create-order', data),
   confirm: (data) => apiPost('/payments/razorpay/confirm', data),
   cancel: (data) => apiPost('/payments/razorpay/cancel', data),
+  confirmTixifyPay: (data) => apiPost('/payments/tixify-pay/confirm', data),
 };

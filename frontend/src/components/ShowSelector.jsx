@@ -108,6 +108,7 @@ export function ShowSelector({
               </div>
               <div className="show-meta">
                 <div className="price">₹{s.ticketPrice || 0}</div>
+                {s.promoSeatNumber && <small className="promo-seat-note">One seat per show for ₹1</small>}
                 <button
                   type="button"
                   className="btn btn-sm btn-primary"

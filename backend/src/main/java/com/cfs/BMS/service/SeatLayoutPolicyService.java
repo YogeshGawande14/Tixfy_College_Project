@@ -16,8 +16,12 @@ public class SeatLayoutPolicyService {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     public BigDecimal validateAndPrice(Screen screen, List<Seat> seats, Double fallbackPrice) {
+        return validateAndPrice(screen, null, seats, fallbackPrice);
+    }
+
+    public BigDecimal validateAndPrice(Screen screen, String promoSeatNumber, List<Seat> seats, Double fallbackPrice) {
         JsonNode layout = parse(screen);
-        if (layout == null) return BigDecimal.valueOf(fallbackPrice).multiply(BigDecimal.valueOf(seats.size()));
+        if (layout == null) return priceSeats(seats, null, promoSeatNumber, fallbackPrice);
         JsonNode rules = layout.path("bookingRules");
         int maxSeats = Math.min(10, rules.path("maxSeatsPerBooking").asInt(10));
         int minSeats = Math.max(1, rules.path("minSeatsRequired").asInt(1));
@@ -38,19 +42,48 @@ public class SeatLayoutPolicyService {
         if (!rules.path("allowCrossTierSelection").asBoolean(true) && selectedByTier.size() > 1)
             reject("Choose seats from one ticket section at a time.");
 
-        BigDecimal total = BigDecimal.ZERO;
         for (var entry : selectedByTier.entrySet()) {
             JsonNode tier = selectedTierRules.get(entry.getKey());
+            if (tier == null) continue;
             int count = entry.getValue().size();
-            if (tier != null) {
-                int min = Math.max(1, tier.path("minSeats").asInt(1));
-                int max = Math.min(maxSeats, tier.path("maxSeats").asInt(maxSeats));
-                if (count < min || count > max)
-                    reject(tier.path("name").asText("This section") + " requires " + min + " to " + max + " seats.");
-                total = total.add(tier.path("price").decimalValue().multiply(BigDecimal.valueOf(count)));
-            } else {
-                total = total.add(BigDecimal.valueOf(fallbackPrice).multiply(BigDecimal.valueOf(count)));
+            int min = Math.max(1, tier.path("minSeats").asInt(1));
+            int max = Math.min(maxSeats, tier.path("maxSeats").asInt(maxSeats));
+            if (count < min || count > max)
+                reject(tier.path("name").asText("This section") + " requires " + min + " to " + max + " seats.");
+        }
+        return priceSeats(seats, tierByRow, promoSeatNumber, fallbackPrice);
+    }
+
+    public String choosePromoSeatNumber(Screen screen, List<Seat> seats, Set<Long> occupiedSeatIds) {
+        if (seats == null || seats.isEmpty()) return null;
+        Set<String> blocked = blockedSeatCodes(screen);
+        List<Seat> eligible = seats.stream()
+                .filter(seat -> seat.getId() == null || occupiedSeatIds == null || !occupiedSeatIds.contains(seat.getId()))
+                .filter(seat -> seat.getSeatNumber() != null
+                        && !blocked.contains(seat.getSeatNumber().trim().toUpperCase(Locale.ROOT)))
+                .sorted(Comparator.comparing((Seat seat) -> seat.getRow() == null ? "" : seat.getRow().toUpperCase(Locale.ROOT))
+                        .thenComparing(seat -> seat.getCol() == null ? Integer.MAX_VALUE : seat.getCol())
+                        .thenComparing(seat -> seat.getSeatNumber().toUpperCase(Locale.ROOT)))
+                .toList();
+        return eligible.stream().filter(seat -> "A1".equalsIgnoreCase(seat.getSeatNumber().trim()))
+                .map(Seat::getSeatNumber).findFirst()
+                .orElseGet(() -> eligible.stream().findFirst().map(Seat::getSeatNumber).orElse(null));
+    }
+
+    private BigDecimal priceSeats(List<Seat> seats, Map<String, JsonNode> tierByRow,
+                                  String promoSeatNumber, Double fallbackPrice) {
+        BigDecimal total = BigDecimal.ZERO;
+        String promoCode = promoSeatNumber == null ? "" : promoSeatNumber.trim().toUpperCase(Locale.ROOT);
+        for (Seat seat : seats) {
+            if (!promoCode.isEmpty() && promoCode.equalsIgnoreCase(seat.getSeatNumber())) {
+                total = total.add(BigDecimal.ONE);
+                continue;
             }
+            JsonNode tier = tierByRow == null || seat.getRow() == null
+                    ? null : tierByRow.get(seat.getRow().toUpperCase(Locale.ROOT));
+            total = total.add(tier == null
+                    ? BigDecimal.valueOf(fallbackPrice)
+                    : tier.path("price").decimalValue());
         }
         return total;
     }

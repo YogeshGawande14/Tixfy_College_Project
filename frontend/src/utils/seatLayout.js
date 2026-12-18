@@ -39,7 +39,7 @@ export function createsSingleSeatGap(candidate, allSeats, availableIdsSet, selec
   });
 }
 
-export function evaluateSeatSelection(selectedSeats, seatLayoutConfig, fallbackPrice = 0) {
+export function evaluateSeatSelection(selectedSeats, seatLayoutConfig, fallbackPrice = 0, promoSeatNumber = null) {
   const rules = seatLayoutConfig?.bookingRules || {};
   const minSeats = Math.max(1, Number(rules.minSeatsRequired) || 1);
   const maxSeats = Math.min(10, Number(rules.maxSeatsPerBooking) || 10);
@@ -66,16 +66,14 @@ export function evaluateSeatSelection(selectedSeats, seatLayoutConfig, fallbackP
     !invalidTierCount &&
     (rules.allowCrossTierSelection !== false || selectedTiers.size <= 1);
 
-  const total = selectedSeats.reduce(
-    (sum, seat) => sum + Number(tierForSeat(seat, seatLayoutConfig)?.price ?? fallbackPrice ?? 0),
-    0
-  );
+  const promoCode = String(promoSeatNumber || '').trim().toUpperCase();
+  const priceForSeat = (seat) =>
+    String(seat.seatNumber || '').trim().toUpperCase() === promoCode && promoCode
+      ? 1
+      : Number(tierForSeat(seat, seatLayoutConfig)?.price ?? fallbackPrice ?? 0);
+  const total = selectedSeats.reduce((sum, seat) => sum + priceForSeat(seat), 0);
   const prices = [
-    ...new Set(
-      selectedSeats.map((seat) =>
-        Number(tierForSeat(seat, seatLayoutConfig)?.price ?? fallbackPrice ?? 0)
-      )
-    ),
+    ...new Set(selectedSeats.map(priceForSeat)),
   ];
   const seatCodes = selectedSeats
     .map((seat) => seat.seatNumber)

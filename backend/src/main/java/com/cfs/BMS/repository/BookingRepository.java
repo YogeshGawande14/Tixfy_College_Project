@@ -38,6 +38,18 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     List<Long> findOccupiedSeatIdsByShowId(@Param("showId") Long showId,
                                            @Param("pendingSince") LocalDateTime pendingSince);
 
+    @Query("SELECT b.show.id, s.id FROM Booking b JOIN b.seats s WHERE b.show.id IN :showIds " +
+            "AND (b.status = 'CONFIRMED' OR (b.status = 'PENDING' AND b.bookedAt > :pendingSince))")
+    List<Object[]> findOccupiedSeatIdsByShowIds(@Param("showIds") List<Long> showIds,
+                                                 @Param("pendingSince") LocalDateTime pendingSince);
+
+    @Query("SELECT COUNT(s.id) FROM Booking b JOIN b.seats s WHERE b.show.id = :showId " +
+            "AND b.id <> :bookingId AND s.id IN :seatIds " +
+            "AND (b.status = 'CONFIRMED' OR (b.status = 'PENDING' AND b.bookedAt > :pendingSince))")
+    long countConflictingOccupiedSeats(@Param("showId") Long showId, @Param("bookingId") Long bookingId,
+                                       @Param("seatIds") List<Long> seatIds,
+                                       @Param("pendingSince") LocalDateTime pendingSince);
+
     @Query("SELECT COUNT(DISTINCT s.id) FROM Booking b JOIN b.seats s WHERE b.show.id = :showId AND b.status = 'CONFIRMED'")
     long countBookedSeatIdsByShowId(@Param("showId") Long showId);
 }

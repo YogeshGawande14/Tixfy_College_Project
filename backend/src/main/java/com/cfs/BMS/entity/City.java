@@ -26,6 +26,7 @@ public class City {
     private String state;
 
     @Column(nullable = false, columnDefinition = "boolean default true")
+    @Builder.Default
     private boolean active = true;
 
     @Column(length = 500)
