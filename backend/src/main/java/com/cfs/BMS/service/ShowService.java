@@ -49,19 +49,7 @@ public class ShowService {
     }
 
     private Show saveShow(ShowRequest request, Long requiredTheatreId) {
-        if (request.getMovieId() == null || request.getScreenId() == null
-                || request.getShowDate() == null || request.getStartTime() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Movie, screen, date, and start time are required");
-        }
-        if (request.getShowDate().isBefore(LocalDate.now())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Show date must be today or later");
-        }
-        if (request.getEndTime() != null && !request.getEndTime().isAfter(request.getStartTime())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "End time must be after start time");
-        }
-        if (request.getTicketPrice() == null || request.getTicketPrice() <= 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ticket price must be greater than zero");
-        }
+        validateShowRequest(request);
         Movie movie = movieService.getMovieById(request.getMovieId());
         Screen screen = screenService.getScreenById(request.getScreenId());
         if (requiredTheatreId != null && !Objects.equals(screen.getTheater().getId(), requiredTheatreId)) {
