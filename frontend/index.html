@@ -103,12 +103,15 @@
       </nav>
     </footer>
 
+    <script src="js/search.js"></script>
     <script src="js/api.js?v=theatre-portals-20261213"></script>
     <script src="js/utils.js?v=auth-nav-20261213"></script>
     <script src="js/recommendations.js?v=movie-interests"></script>
     <script>
       let allMovies = [];
       let selectedCity = null;
+      let searchCities = [];
+      let cityRequest = 0;
       let cityMovieIds = null;
       let homeLanguage = "";
       let spotlightMovies = [];
@@ -118,6 +121,7 @@
       async function loadCities() {
         try {
           const cities = await CityAPI.getAll();
+          searchCities = cities;
           const current = document.getElementById("home-city-current");
           const trigger = document.getElementById("home-city-trigger");
           const selected = document.getElementById("home-city-selected");
@@ -327,15 +331,21 @@
         bindPosterFallbacks(grid);
       }
       async function refreshCityMovies() {
+        const request = ++cityRequest;
+        const city = selectedCity;
+        cityMovieIds = null;
         try {
-          cityMovieIds = selectedCity ? new Set((await ShowAPI.getUpcomingByCity(selectedCity.id)).map((show) => show.movie?.id).filter(Boolean)) : null;
+          const ids = city ? new Set((await ShowAPI.getUpcomingByCity(city.id)).map((show) => show.movie?.id).filter(Boolean)) : null;
+          if (request !== cityRequest) return;
+          cityMovieIds = ids;
         } catch (error) {
-          cityMovieIds = null;
-          showToast("Showtimes could not be loaded; showing the full movie catalogue.", "error");
+          if (request !== cityRequest) return;
+          cityMovieIds = new Set();
+          showToast("Could not load showtimes for this city. Please try again.", "error");
         }
         const cityMovies = cityMovieIds ? allMovies.filter((movie) => cityMovieIds.has(movie.id)) : allMovies;
         const hasNoCityShows = Boolean(selectedCity && cityMovieIds && cityMovies.length === 0);
-        const availableMovies = hasNoCityShows ? allMovies : cityMovies;
+        const availableMovies = cityMovies;
         const title = document.getElementById("home-movies-title");
         if (title) title.textContent = hasNoCityShows ? `Explore movies · no upcoming shows in ${selectedCity.name}` : selectedCity ? `Now showing in ${selectedCity.name}` : "Now showing";
         renderFeaturedMovie(availableMovies[0] || allMovies[0]);
@@ -414,7 +424,7 @@ return `<section class="home-language-row"><div class="home-section-heading"><di
         const cityMovies = cityMovieIds ? allMovies.filter((movie) => cityMovieIds.has(movie.id)) : allMovies;
         let filtered = homeLanguage ? cityMovies.filter((movie) => languageKey(movie.language) === homeLanguage) : cityMovies;
         if (q) filtered = filtered.filter(
-          (m) => [m.title, m.genre, m.language, m.description].filter(Boolean).some(value => String(value).toLowerCase().includes(q)),
+          (m) => matchesTixifyMovie(m, q),
         );
         const languageSections = document.getElementById("home-language-sections");
         const spotlight = document.getElementById("home-spotlight");
@@ -438,8 +448,8 @@ return `<section class="home-language-row"><div class="home-section-heading"><di
           input.setAttribute("aria-expanded", "false");
           return;
         }
-        const matches = allMovies.filter(movie => [movie.title, movie.genre, movie.language, movie.description]
-          .filter(Boolean).some(value => String(value).toLocaleLowerCase().includes(q)))
+        const city = findTixifyCity(searchCities, q);
+        const matches = allMovies.filter(movie => matchesTixifyMovie(movie, q))
           .sort((a, b) => Number(String(b.title || "").toLocaleLowerCase().startsWith(q)) - Number(String(a.title || "").toLocaleLowerCase().startsWith(q)))
           .slice(0, 5);
         list.innerHTML = matches.length ? matches.map((movie, index) => `
@@ -449,6 +459,14 @@ return `<section class="home-language-row"><div class="home-section-heading"><di
 <span class="home-search-result-arrow" aria-hidden="true">View</span>
           </a>`).join("") : `<div class="home-search-no-results">No matches yet. Press Enter to search the full catalogue.</div>`;
         if (matches.length) list.insertAdjacentHTML("beforeend", `<a class="home-search-all" href="pages/movies.html?search=${encodeURIComponent(input.value.trim())}">See all results for “${escapeHtml(input.value.trim())}” <span aria-hidden="true">→</span></a>`);
+        if (city) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "home-search-all";
+          button.textContent = `View movies in ${city.name}`;
+          button.addEventListener("click", () => { TixifyLocation.set(city); window.location.href = "pages/movies.html"; });
+          list.prepend(button);
+        }
         list.hidden = false;
         input.setAttribute("aria-expanded", "true");
       }
@@ -465,6 +483,8 @@ return `<section class="home-language-row"><div class="home-section-heading"><di
 
       function goToMovieResults() {
         const query = document.getElementById("search-input").value.trim();
+        const city = findTixifyCity(searchCities, query);
+        if (city) { TixifyLocation.set(city); window.location.href = "pages/movies.html"; return; }
         window.location.href = `pages/movies.html${query ? `?search=${encodeURIComponent(query)}` : ""}`;
       }
 
