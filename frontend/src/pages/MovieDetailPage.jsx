@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   BookingAPI,
-  DemoPaymentAPI,
   MovieAPI,
   PaymentAPI,
   SeatAPI,
@@ -11,7 +10,6 @@ import {
 } from '../api';
 import { EmptyState, Layout, LoadingSpinner, Modal } from '../components';
 import { CrowdBadge } from '../components/CrowdBadge';
-import { DemoPaymentModal } from '../components/DemoPaymentModal';
 import { SeatMap } from '../components/SeatMap';
 import { ShowSelector } from '../components/ShowSelector';
 import { useAuth } from '../context/AuthContext';
@@ -62,11 +60,10 @@ export function MovieDetailPage() {
   const [holdExpired, setHoldExpired] = useState(false);
   const [razorpayBusy, setRazorpayBusy] = useState(false);
   const [razorpayLabel, setRazorpayLabel] = useState('Proceed to Pay with Razorpay');
-  const [demoBusy, setDemoBusy] = useState(false);
-  const [demoSession, setDemoSession] = useState(null);
 
   const pendingOrderRef = useRef(null);
   const pendingSelectionRef = useRef('');
+  const checkoutCompletingRef = useRef(false);
   const holdTimerRef = useRef(null);
   const openedRequestedShowRef = useRef(false);
 
@@ -338,24 +335,35 @@ export function MovieDetailPage() {
     setPaymentMessage('');
 
     const selectionKey = `${currentShow.id}:${[...selectedSeatIds].sort((a, b) => a - b).join(',')}:${customerUser.id}:${phone}`;
+    let orderToCancel = null;
 
     try {
       if (!pendingOrderRef.current || pendingSelectionRef.current !== selectionKey) {
-        pendingOrderRef.current = await PaymentAPI.createOrder({
+        pendingOrderRef.current = null;
+        const booking = await BookingAPI.create({
           userId: customerUser.id,
           showId: currentShow.id,
-          selectedSeats: selectedSeatIds,
+          seatIds: selectedSeatIds,
         });
-        pendingSelectionRef.current = selectionKey;
+        if (!booking?.id) throw new Error('Could not reserve the selected seats. Please try again.');
         startSeatHoldCountdown(seatLayoutConfig);
+        pendingOrderRef.current = { bookingId: booking.id };
+        pendingSelectionRef.current = selectionKey;
       }
 
+      if (!pendingOrderRef.current.orderId) {
+        pendingOrderRef.current = await PaymentAPI.createOrder({
+          bookingId: pendingOrderRef.current.bookingId,
+        });
+      }
       const order = pendingOrderRef.current;
       if (!order?.orderId || !order?.bookingId) {
         throw new Error('Could not start checkout. Please try again.');
       }
+      orderToCancel = order;
 
       await loadRazorpayCheckout();
+      checkoutCompletingRef.current = false;
       const options = {
         key: order.keyId,
         order_id: order.orderId,
@@ -369,13 +377,14 @@ export function MovieDetailPage() {
         handler: async (response) => {
           setPaymentMessage('Verifying your payment securely…');
           try {
-            const verified = await PaymentAPI.verify({
+            checkoutCompletingRef.current = true;
+            const verified = await PaymentAPI.confirm({
               razorpay_order_id: response.razorpay_order_id,
               razorpay_payment_id: response.razorpay_payment_id,
               razorpay_signature: response.razorpay_signature,
               bookingId: order.bookingId,
             });
-            if (!verified?.verified || verified.paymentStatus !== 'PAID') {
+            if (!verified?.verified || verified.status !== 'SUCCESS') {
               throw new Error('Payment could not be confirmed. Please retry verification.');
             }
             TixifyRecommendations.trackBooking({ id: verified.bookingId, show: { movie } });
@@ -387,10 +396,22 @@ export function MovieDetailPage() {
           }
         },
         modal: {
-          ondismiss: () => {
-            setPaymentMessage(
-              'Checkout closed. Your configured seat hold is still active; you can retry payment.'
-            );
+          ondismiss: async () => {
+            if (checkoutCompletingRef.current) return;
+            checkoutCompletingRef.current = true;
+            try {
+              await PaymentAPI.cancel({
+                bookingId: order.bookingId,
+                razorpay_order_id: order.orderId,
+              });
+              setPaymentMessage('Checkout closed and the seat hold was released. You can try again.');
+            } catch (error) {
+              setPaymentMessage(
+                error.message || 'Checkout closed. The seat hold will expire automatically.'
+              );
+            }
+            pendingOrderRef.current = null;
+            pendingSelectionRef.current = '';
             setRazorpayBusy(false);
             setRazorpayLabel('Retry Payment');
           },
@@ -401,88 +422,49 @@ export function MovieDetailPage() {
       checkout.on('payment.failed', async (event) => {
         const failure = event.error || {};
         const paymentId = failure.metadata?.payment_id;
-        if (paymentId) {
-          try {
-            await PaymentAPI.recordFailure({
+        let message = failure.description || 'Payment was not completed. Please retry.';
+        checkoutCompletingRef.current = true;
+        try {
+          if (paymentId) {
+            await PaymentAPI.confirm({
               bookingId: order.bookingId,
-              orderId: order.orderId,
-              paymentId,
+              razorpay_order_id: order.orderId,
+              razorpay_payment_id: paymentId,
             });
-          } catch {
-            // Keep failure handling non-blocking
+          } else {
+            await PaymentAPI.cancel({
+              bookingId: order.bookingId,
+              razorpay_order_id: order.orderId,
+            });
           }
+        } catch (error) {
+          message = `${message} ${error.message || 'The seat hold will expire automatically.'}`;
         }
-        setPaymentMessage(
-          failure.description || 'Payment was not completed. Please retry.'
-        );
+        pendingOrderRef.current = null;
+        pendingSelectionRef.current = '';
+        setPaymentMessage(message);
         setRazorpayBusy(false);
         setRazorpayLabel('Retry Payment');
       });
       checkout.open();
     } catch (err) {
+      let cancellationError = '';
+      if (orderToCancel?.orderId) {
+        try {
+          await PaymentAPI.cancel({
+            bookingId: orderToCancel.bookingId,
+            razorpay_order_id: orderToCancel.orderId,
+          });
+          pendingOrderRef.current = null;
+          pendingSelectionRef.current = '';
+        } catch (error) {
+          cancellationError = ` ${error.message || 'The seat hold will expire automatically.'}`;
+        }
+      }
+      setPaymentMessage(`${err.message || 'Could not start checkout.'}${cancellationError}`);
       setRazorpayBusy(false);
       setRazorpayLabel('Proceed to Pay');
       showToast(err.message, 'error');
-    }
-  };
-
-  const handleStartDemoPayment = async () => {
-    if (!customerUser) {
-      showToast('Please login', 'error');
-      return;
-    }
-    if (!currentShow || selectedSeatIds.length === 0) {
-      showToast('Select at least one seat', 'error');
-      return;
-    }
-    setDemoBusy(true);
-    setPaymentMessage('');
-    try {
-      const session = await DemoPaymentAPI.create({
-        userId: customerUser.id,
-        showId: currentShow.id,
-        selectedSeats: selectedSeatIds,
-      });
-      startSeatHoldCountdown(seatLayoutConfig);
-      setDemoSession(session);
-      setCurrentShow((prev) => prev); // keep currentShow for possible retry
-    } catch (error) {
-      setPaymentMessage(error.message || 'Could not start the demo payment.');
-    } finally {
-      setDemoBusy(false);
-    }
-  };
-
-  const handleFinishDemoPayment = async (outcome, setModalMessage) => {
-    if (!demoSession) return;
-    try {
-      const result = await DemoPaymentAPI.complete({
-        bookingId: demoSession.bookingId,
-        paymentReference: demoSession.paymentReference,
-        outcome,
-      });
-      if (result.paymentStatus === 'PAID') {
-        TixifyRecommendations.trackBooking({ id: result.bookingId, show: { movie } });
-        setDemoSession(null);
-        setCurrentShow(null);
-        navigate(`/receipt?id=${encodeURIComponent(result.bookingId)}`);
-        return;
-      }
-      const lastShow = currentShow;
-      setDemoSession(null);
-      showToast(
-        outcome === 'FAILED'
-          ? 'Demo payment failed. No real payment was made.'
-          : 'Demo checkout closed.',
-        outcome === 'FAILED' ? 'error' : 'success'
-      );
-      if (outcome !== 'CANCELLED' && lastShow) {
-        selectShow(lastShow);
-      } else {
-        setCurrentShow(null);
-      }
-    } catch (error) {
-      setModalMessage?.(error.message || 'Could not finish the demo session.');
     }
   };
 
@@ -731,20 +713,9 @@ export function MovieDetailPage() {
             {razorpayLabel}
           </button>
 
-          <button
-            className="btn btn-outline btn-block"
-            style={{ marginTop: '.65rem' }}
-            id="demo-pay-btn"
-            type="button"
-            disabled={!selectionSummary.validSelection || holdExpired || demoBusy}
-            onClick={handleStartDemoPayment}
-          >
-            {demoBusy ? 'Preparing demo checkout…' : 'Try Demo Payment · QR'}
-          </button>
         </div>
       </Modal>
 
-      <DemoPaymentModal session={demoSession} onFinish={handleFinishDemoPayment} />
     </Layout>
   );
 }

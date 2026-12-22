@@ -20,6 +20,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Set;
+import java.util.HashSet;
+import java.time.LocalDateTime;
+import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.util.Base64;
 
@@ -37,8 +40,57 @@ public class BookingService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public BookingCreatedResponse createBooking(BookingRequest request) {
-        throw new ResponseStatusException(HttpStatus.GONE,
-                "Direct booking is disabled. Use the Razorpay payment checkout to confirm a booking.");
+        if (request == null || request.getUserId() == null || request.getShowId() == null
+                || request.getSeatIds() == null || request.getSeatIds().isEmpty()
+                || request.getSeatIds().size() > 10 || request.getSeatIds().stream().anyMatch(id -> id == null)
+                || new HashSet<>(request.getSeatIds()).size() != request.getSeatIds().size()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Select 1 to 10 different seats and provide a user and show");
+        }
+
+        List<Long> seatIds = request.getSeatIds().stream().sorted().toList();
+        User user = userService.getUserById(request.getUserId());
+        Show show = showService.getShowById(request.getShowId());
+        List<Seat> seats = seatRepository.findAllByIdsForUpdate(seatIds);
+        if (seats.size() != seatIds.size() || seats.stream().anyMatch(seat -> seat.getScreen() == null
+                || !seat.getScreen().getId().equals(show.getScreen().getId()))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "All selected seats must exist and belong to this show's screen");
+        }
+        List<Long> occupied = bookingRepository.findOccupiedSeatIdsByShowId(show.getId(),
+                LocalDateTime.now().minusSeconds(seatLayoutPolicyService.holdTimeoutSeconds(show.getScreen())));
+        if (seatIds.stream().anyMatch(occupied::contains)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "One or more selected seats are no longer available. Refresh the seat map.");
+        }
+        Set<String> blocked = seatLayoutPolicyService.blockedSeatCodes(show.getScreen());
+        if (seats.stream().anyMatch(seat -> blocked.contains(seat.getSeatNumber().toUpperCase(java.util.Locale.ROOT)))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "One or more selected seats are blocked by the theatre.");
+        }
+        seatLayoutPolicyService.validateNoSingleSeatGap(show.getScreen(),
+                seatRepository.findByScreenId(show.getScreen().getId()), seats,
+                seatRepository.findAllById(occupied));
+        if (show.getTicketPrice() == null || show.getTicketPrice() <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This show has no valid ticket price");
+        }
+
+        BigDecimal total = seatLayoutPolicyService.validateAndPrice(show.getScreen(), seats, show.getTicketPrice());
+        try {
+            total.movePointRight(2).longValueExact();
+        } catch (ArithmeticException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Ticket price must have at most two decimal places");
+        }
+        if (total.signum() <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid booking amount");
+        }
+
+        String smsPhone = user.isPhoneVerified() ? IndianPhoneNumber.normalize(user.getPhone()) : null;
+        Booking booking = bookingRepository.save(Booking.builder().user(user).show(show).seats(seats)
+                .smsPhone(smsPhone).totalPrice(total.doubleValue()).status(BookingStatus.PENDING)
+                .paymentStatus(PaymentStatus.PENDING).build());
+        return new BookingCreatedResponse(booking.getId());
     }
     public Booking getBookingById(Long id)
     {

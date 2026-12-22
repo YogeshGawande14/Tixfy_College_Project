@@ -24,7 +24,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class DemoPaymentController {
     private final DemoPaymentService demoPaymentService;
 
-    @Value("${tixify.demo-payment.enabled:true}")
+    @Value("${tixify.demo-payment.enabled:false}")
     private boolean demoPaymentEnabled;
 
     @PostMapping("/create")

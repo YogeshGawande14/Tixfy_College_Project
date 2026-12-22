@@ -11,12 +11,7 @@ export const BookingAPI = {
 };
 
 export const PaymentAPI = {
-  createOrder: (data) => apiPost('/payment/create-order', data),
-  verify: (data) => apiPost('/payment/verify', data),
-  recordFailure: (data) => apiPost('/payment/failure', data),
-};
-
-export const DemoPaymentAPI = {
-  create: (data) => apiPost('/demo-payment/create', data),
-  complete: (data) => apiPost('/demo-payment/complete', data),
+  createOrder: (data) => apiPost('/payments/razorpay/create-order', data),
+  confirm: (data) => apiPost('/payments/razorpay/confirm', data),
+  cancel: (data) => apiPost('/payments/razorpay/cancel', data),
 };
