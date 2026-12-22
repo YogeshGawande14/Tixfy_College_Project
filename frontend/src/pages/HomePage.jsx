@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BookingAPI, ShowAPI } from '../api';
+import { BookingAPI } from '../api';
+import { useCityShows } from '../hooks/useCityShows';
+import { matchesMovieSearch } from '../utils/search';
 import { EmptyState, Layout, LoadingSpinner, MovieCard } from '../components';
 import { HomeCityBar } from '../components/HomeCityBar';
 import { HomeHero } from '../components/HomeHero';
@@ -8,18 +10,16 @@ import { HomeInterestPanel } from '../components/HomeInterestPanel';
 import { HomeSpotlight } from '../components/HomeSpotlight';
 import { useAuth } from '../context/AuthContext';
 import { useCity } from '../context/CityContext';
-import { useToast } from '../context/ToastContext';
 import { useMovies } from '../hooks/useMovies';
 import { languageKey, languageLabel } from '../utils/formatters';
 import { TixifyRecommendations } from '../utils/recommendations';
 
 export function HomePage() {
   const { customerUser } = useAuth();
-  const { selectedCity } = useCity();
-  const { showToast } = useToast();
+  const { cities, selectedCity, selectCity } = useCity();
   const { movies: allMovies, loading: loadingMovies, error: moviesError } = useMovies();
 
-  const [cityMovieIds, setCityMovieIds] = useState(null);
+  const { ids: cityMovieIds, loading: cityLoading, error: cityError } = useCityShows(selectedCity?.id);
   const [homeLanguage, setHomeLanguage] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [interestTick, setInterestTick] = useState(0);
@@ -31,37 +31,13 @@ export function HomePage() {
       .catch(() => {});
   }, [customerUser?.id]);
 
-  useEffect(() => {
-    let cancelled = false;
-    if (!selectedCity?.id) {
-      setCityMovieIds(null);
-      return;
-    }
-    ShowAPI.getUpcomingByCity(selectedCity.id)
-      .then((shows) => {
-        if (cancelled) return;
-        const ids = new Set(
-          (Array.isArray(shows) ? shows : []).map((show) => show.movie?.id).filter(Boolean)
-        );
-        setCityMovieIds(ids);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setCityMovieIds(null);
-        showToast('Showtimes could not be loaded; showing the full movie catalogue.', 'error');
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedCity?.id, showToast]);
-
   const cityMovies = useMemo(() => {
     if (!cityMovieIds) return allMovies;
     return allMovies.filter((movie) => cityMovieIds.has(movie.id));
   }, [allMovies, cityMovieIds]);
 
   const hasNoCityShows = Boolean(selectedCity && cityMovieIds && cityMovies.length === 0);
-  const availableMovies = hasNoCityShows ? allMovies : cityMovies;
+  const availableMovies = cityLoading || cityError ? [] : cityMovies;
   const featuredMovie = availableMovies[0] || allMovies[0] || null;
 
   const languages = useMemo(
@@ -79,11 +55,7 @@ export function HomePage() {
       ? availableMovies.filter((m) => languageKey(m.language) === homeLanguage)
       : availableMovies;
     if (normalizedSearch) {
-      list = list.filter((m) =>
-        [m.title, m.genre, m.language, m.description]
-          .filter(Boolean)
-          .some((val) => String(val).toLocaleLowerCase().includes(normalizedSearch))
-      );
+      list = list.filter((m) => matchesMovieSearch(m, normalizedSearch));
     }
     return list;
   }, [availableMovies, homeLanguage, normalizedSearch]);
@@ -144,6 +116,8 @@ export function HomePage() {
   return (
     <Layout bodyClass="page-home" navRightSlot={<HomeCityBar />}>
       <HomeHero
+        cities={cities}
+        onSelectCity={selectCity}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         allMovies={allMovies}
@@ -198,8 +172,10 @@ export function HomePage() {
         </div>
 
         <div className="grid grid-4" id="movies-grid">
-          {loadingMovies ? (
+          {loadingMovies || cityLoading ? (
             <LoadingSpinner />
+          ) : cityError ? (
+            <EmptyState message="Could not load showtimes for this city. Select another city or refresh the page." />
           ) : moviesError ? (
             <EmptyState message="Could not load movies. Is the backend running?" />
           ) : displayedMovies.length === 0 ? (

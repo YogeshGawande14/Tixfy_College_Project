@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ShowAPI } from '../api';
+import { useCityShows } from '../hooks/useCityShows';
+import { matchesMovieSearch } from '../utils/search';
 import { CityPicker, Layout, MovieCard } from '../components';
 import { useCity } from '../context/CityContext';
 import { useMovies } from '../hooks/useMovies';
@@ -14,30 +15,8 @@ export function MoviesPage() {
   const [search, setSearch] = useState(() => searchParams.get('search') || '');
   const [genreFilter, setGenreFilter] = useState('');
   const [langFilter, setLangFilter] = useState(() => searchParams.get('language') || '');
-  const [cityMovieIds, setCityMovieIds] = useState(null);
-  const [cityError, setCityError] = useState(false);
-
-  const loadCityShows = useCallback(async (cityId) => {
-    if (!cityId) {
-      setCityMovieIds(null);
-      setCityError(false);
-      return;
-    }
-    setCityError(false);
-    try {
-      const shows = await ShowAPI.getUpcomingByCity(cityId);
-      setCityMovieIds(
-        new Set((Array.isArray(shows) ? shows : []).map((s) => s.movie?.id).filter(Boolean))
-      );
-    } catch {
-      setCityMovieIds(null);
-      setCityError(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadCityShows(selectedCity?.id || '');
-  }, [selectedCity?.id, loadCityShows]);
+  const [cityRetry, setCityRetry] = useState(0);
+  const { ids: cityMovieIds, loading: cityLoading, error: cityError } = useCityShows(selectedCity?.id, cityRetry);
 
   const genres = useMemo(
     () =>
@@ -65,11 +44,7 @@ export function MoviesPage() {
     }
     const q = search.trim().toLocaleLowerCase();
     if (q) {
-      list = list.filter((m) =>
-        [m.title, m.genre, m.language, m.description]
-          .filter(Boolean)
-          .some((val) => String(val).toLocaleLowerCase().includes(q))
-      );
+      list = list.filter((m) => matchesMovieSearch(m, q));
     }
     if (genreFilter) {
       list = list.filter((m) => m.genre === genreFilter);
@@ -85,7 +60,6 @@ export function MoviesPage() {
     setGenreFilter('');
     setLangFilter('');
     selectCity(null);
-    setCityMovieIds(null);
   };
 
   const hasFilters = Boolean(search.trim() || genreFilter || langFilter || selectedCity?.id);
@@ -104,11 +78,14 @@ export function MoviesPage() {
     statusMessage = error || 'Could not load movies. Please try again.';
     actionLabel = 'Retry';
     actionHandler = reload;
+  } else if (cityLoading) {
+    statusType = 'loading';
+    statusMessage = 'Loading showtimes for this city…';
   } else if (cityError) {
     statusType = 'error';
     statusMessage = 'Could not load showtimes for this city. Try again.';
     actionLabel = 'Retry';
-    actionHandler = () => loadCityShows(selectedCity?.id || '');
+    actionHandler = () => setCityRetry((value) => value + 1);
   } else if (filteredMovies.length === 0) {
     statusType = hasFilters ? 'empty' : '';
     if (allMovies.length === 0) {
@@ -250,6 +227,7 @@ export function MoviesPage() {
           {!loading &&
             !error &&
             !cityError &&
+            !cityLoading &&
             filteredMovies.map((movie) => <MovieCard key={movie.id} movie={movie} />)}
         </div>
       </div>

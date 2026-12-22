@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { findCityByName, matchesMovieSearch, normalizeSearch } from '../utils/search';
 
 export function HomeHero({
   searchQuery,
@@ -7,22 +8,21 @@ export function HomeHero({
   allMovies = [],
   featuredMovie = null,
   onTrackView,
+  cities = [],
+  onSelectCity,
 }) {
   const navigate = useNavigate();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const searchWrapRef = useRef(null);
 
-  const normalizedQuery = searchQuery.trim().toLocaleLowerCase();
+  const normalizedQuery = normalizeSearch(searchQuery);
+  const matchingCity = findCityByName(cities, searchQuery);
 
   const matches = useMemo(() => {
     if (!normalizedQuery || !allMovies.length) return [];
     return allMovies
-      .filter((movie) =>
-        [movie.title, movie.genre, movie.language, movie.description]
-          .filter(Boolean)
-          .some((value) => String(value).toLocaleLowerCase().includes(normalizedQuery))
-      )
+      .filter((movie) => matchesMovieSearch(movie, normalizedQuery))
       .sort(
         (a, b) =>
           Number(String(b.title || '').toLocaleLowerCase().startsWith(normalizedQuery)) -
@@ -47,6 +47,12 @@ export function HomeHero({
 
   const goToMovieResults = () => {
     const q = searchQuery.trim();
+    if (matchingCity) {
+      onSelectCity?.(matchingCity);
+      onSearchChange('');
+      navigate('/movies');
+      return;
+    }
     navigate(`/movies${q ? `?search=${encodeURIComponent(q)}` : ''}`);
   };
 
@@ -167,6 +173,10 @@ export function HomeHero({
                     See all results for “{searchQuery.trim()}” <span aria-hidden="true">→</span>
                   </Link>
                 </>
+              ) : matchingCity ? (
+                <button type="button" className="home-search-all" onClick={goToMovieResults}>
+                  View movies in {matchingCity.name}
+                </button>
               ) : (
                 <div className="home-search-no-results">
                   No matches yet. Press Enter to search the full catalogue.
