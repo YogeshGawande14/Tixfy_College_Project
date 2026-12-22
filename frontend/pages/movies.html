@@ -87,6 +87,7 @@
       <div class="grid grid-4" id="movies-grid"></div>
     </div>
 
+    <script src="../js/search.js"></script>
     <script src="../js/api.js?v=movie-api-connectivity-20261020"></script>
     <script src="../js/utils.js?v=auth-nav-20261213"></script>
     <script>
@@ -95,6 +96,9 @@
       let cityMovieIds = null;
       let selectedCityId = "";
       let availableCities = [];
+      let cityRequest = 0;
+      let cityLoading = false;
+      let cityFailed = false;
 
       function escapeHtml(value) {
         return String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
@@ -126,21 +130,31 @@
           const startingCity = saved && cities.find((city) => Number(city.id) === Number(saved.id));
           selectedCityId = startingCity ? String(startingCity.id) : "";
           TixifyCityPicker.mount("city-filter-host", cities, selectedCityId, changeCityFilter, "All cities");
-          if (startingCity) cityMovieIds = new Set((await ShowAPI.getUpcomingByCity(startingCity.id)).map((show) => show.movie?.id).filter(Boolean));
+          if (startingCity) await changeCityFilter(startingCity);
         } catch (error) {
           cityMovieIds = null;
         }
       }
 
       async function changeCityFilter(city) {
+        const request = ++cityRequest;
         const selectedId = city?.id || "";
+        cityLoading = Boolean(selectedId);
+        cityFailed = false;
         selectedCityId = selectedId ? String(selectedId) : "";
         cityMovieIds = null;
         if (selectedId) {
           if (city) TixifyLocation.set(city);
           try {
-            cityMovieIds = new Set((await ShowAPI.getUpcomingByCity(selectedId)).map((show) => show.movie?.id).filter(Boolean));
+            const ids = new Set((await ShowAPI.getUpcomingByCity(selectedId)).map((show) => show.movie?.id).filter(Boolean));
+            if (request !== cityRequest) return;
+            cityMovieIds = ids;
+            cityLoading = false;
           } catch (error) {
+            if (request !== cityRequest) return;
+            cityLoading = false;
+            cityFailed = true;
+            document.getElementById("movies-grid").replaceChildren();
             setMovieSearchStatus("Could not load showtimes for this city. Try again.", "error", "Retry", () => changeCityFilter(city));
             return;
           }
@@ -190,6 +204,9 @@
         document.getElementById("lang-filter").value = "";
         TixifyLocation.clear();
         selectedCityId = "";
+        cityRequest++;
+        cityLoading = false;
+        cityFailed = false;
         cityMovieIds = null;
         TixifyCityPicker.mount("city-filter-host", availableCities, "", changeCityFilter, "All cities");
         filterMovies();
@@ -197,6 +214,11 @@
 
       function filterMovies() {
         if (!moviesLoaded) return;
+        if (cityLoading || cityFailed) {
+          document.getElementById("movies-grid").replaceChildren();
+          if (cityLoading) setMovieSearchStatus("Loading showtimes for this city…", "loading");
+          return;
+        }
         const q = document.getElementById("search").value.trim().toLocaleLowerCase();
         const genre = document.getElementById("genre-filter").value;
         const lang = document.getElementById("lang-filter").value;
@@ -205,9 +227,7 @@
         if (city && cityMovieIds) filtered = filtered.filter((movie) => cityMovieIds.has(movie.id));
         if (q)
           filtered = filtered.filter((m) =>
-            [m.title, m.genre, m.language, m.description]
-              .filter(Boolean)
-              .some((value) => String(value).toLocaleLowerCase().includes(q)),
+            matchesTixifyMovie(m, q),
           );
         if (genre) filtered = filtered.filter((m) => m.genre === genre);
         if (lang) filtered = filtered.filter((m) => languageKey(m.language) === languageKey(lang));
