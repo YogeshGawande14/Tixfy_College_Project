@@ -22,18 +22,29 @@ Tixify is a college project for finding movies and booking cinema tickets online
 
 ## Technology
 
-- Frontend: HTML, CSS, and JavaScript
+- Frontend: React 19, React Router v7, and Vite 6
 - Backend: Java 21 and Spring Boot 4
 - Database: MySQL
-- Build tool: Maven
+- Build tools: npm (frontend) and Maven (backend)
 
 ## Run on a local computer
 
 1. Start MySQL.
-2. Open this project in IntelliJ IDEA and let Maven load the backend dependencies.
-3. Run `com.cfs.BMS.BmsApplication`. The API uses port `8081`.
-4. Run `com.cfs.BMS.TixifyFrontendServer` with the project root as its working directory. The website uses port `5500`.
-5. Open [http://localhost:5500](http://localhost:5500).
+2. Open the `backend/` folder in IntelliJ IDEA (or run `./mvnw spring-boot:run`) to start `com.cfs.BMS.BmsApplication` on port `8081`.
+3. From the `frontend/` directory, install dependencies and start Vite:
+
+```bash
+npm install
+npm run dev
+```
+
+4. Open [http://localhost:5500](http://localhost:5500).
+
+For production builds, run `npm run build` in `frontend/` and set `VITE_API_BASE_URL` to your deployed backend `/api` URL (see `frontend/.env.example`). Backend deployment supports `PORT` and includes `backend/Dockerfile`.
+
+## Deployment
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for step-by-step free deployment instructions using **TiDB Cloud Starter**, **Render**, and **Vercel**.
 
 The default database settings are in `backend/src/main/resources/application.properties`. They use the MySQL database `BMS` and the local `root` account. Set `MYSQL_URL` and `MYSQL_USER` if your local MySQL setup uses different values. Keep passwords and email credentials out of Git; set them as environment variables in IntelliJ.
 

@@ -23,7 +23,7 @@ public class ApplicationController {
         return Map.of("application", "Tixify", "status", "running", "api", "/api", "health", "/health");
     }
 
-    @GetMapping("/health")
+    @GetMapping({"/health", "/api/health"})
     public ResponseEntity<Map<String, String>> health() {
         try (Connection connection = dataSource.getConnection()) {
             if (connection.isValid(2)) {

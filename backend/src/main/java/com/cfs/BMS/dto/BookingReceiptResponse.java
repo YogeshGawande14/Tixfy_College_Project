@@ -21,6 +21,14 @@ public record BookingReceiptResponse(
         String status,
         LocalDateTime bookedAt,
         String ticketToken,
-        LocalDateTime ticketUsedAt
+        LocalDateTime ticketUsedAt,
+        String paymentId
 ) {
+    public BookingReceiptResponse(Long bookingId, String bookingCode, String customerName, String movieTitle,
+            String theaterName, String cityName, String screenName, LocalDate showDate, LocalTime startTime,
+            LocalTime endTime, List<String> seatNumbers, Double totalPrice, String status,
+            LocalDateTime bookedAt, String ticketToken, LocalDateTime ticketUsedAt) {
+        this(bookingId, bookingCode, customerName, movieTitle, theaterName, cityName, screenName, showDate,
+                startTime, endTime, seatNumbers, totalPrice, status, bookedAt, ticketToken, ticketUsedAt, null);
+    }
 }
