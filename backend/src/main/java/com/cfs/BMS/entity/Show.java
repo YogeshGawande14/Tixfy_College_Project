@@ -39,5 +39,6 @@ public class Show {
     private Double ticketPrice;
 
     @Column(nullable = false, length = 24, columnDefinition = "varchar(24) default 'ACTIVE'")
+    @Builder.Default
     private String operationalStatus = "ACTIVE";
 }
