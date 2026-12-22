@@ -24,7 +24,7 @@
         <h2 class="section-title">Theaters</h2>
 
         <!-- City filter -->
-        <label class="theater-city-search-wrap" for="theater-city-search"><span aria-hidden="true">⌕</span><input type="search" id="theater-city-search" placeholder="Find a city…" autocomplete="off"><span id="theater-city-search-count"></span></label>
+        <label class="theater-city-search-wrap" for="theater-city-search"><span aria-hidden="true">âŒ•</span><input type="search" id="theater-city-search" placeholder="Find a city or theater…" autocomplete="off"><span id="theater-city-search-count"></span></label>
         <div class="city-bar theater-city-filter" id="city-bar" aria-label="Filter cinemas by city">
             <button class="city-chip active" data-all-cities type="button">All Cities</button>
         </div>
@@ -32,9 +32,12 @@
         <div class="grid grid-3" id="theaters-grid"></div>
     </div>
 
+    <script src="../js/search.js"></script>
     <script src="../js/api.js"></script>
     <script src="../js/utils.js?v=auth-nav-20261213"></script>
     <script>
+        let theaterRequest = 0;
+        let currentTheaters = [];
         async function loadCities() {
             try {
                 const cities = await CityAPI.getAll();
@@ -54,13 +57,14 @@
                 });
                 const search = document.getElementById('theater-city-search');
                 search.addEventListener('input', () => {
-                    const query = search.value.trim().toLocaleLowerCase();
+                    const query = normalizeTixifySearch(search.value);
                     let visibleCount = 0;
                     bar.querySelectorAll('.city-chip:not([data-all-cities])').forEach(chip => {
-                        chip.hidden = !chip.textContent.toLocaleLowerCase().includes(query);
+                        chip.hidden = !normalizeTixifySearch(chip.textContent).includes(query);
                         if (!chip.hidden) visibleCount += 1;
                     });
-                    document.getElementById('theater-city-search-count').textContent = query ? `${visibleCount} matches` : '';
+                    document.getElementById('theater-city-search-count').textContent = query ? `${visibleCount} cities` : '';
+                    renderTheaters(currentTheaters);
                 });
                 return cities;
             } catch (e) { console.log('No cities'); return []; }
@@ -77,29 +81,30 @@
             loadTheaters();
         });
 
-        async function loadTheaters() {
+        async function loadTheaters(cityId = null) {
+            const request = ++theaterRequest;
             showLoading('theaters-grid');
             try {
-                const theaters = await TheaterAPI.getAll();
-                renderTheaters(theaters);
-            } catch (e) {
-                showEmpty('theaters-grid', 'Could not load theaters');
+                const theaters = cityId ? await TheaterAPI.getByCity(cityId) : await TheaterAPI.getAll();
+                if (request !== theaterRequest) return;
+                currentTheaters = Array.isArray(theaters) ? theaters : [];
+                renderTheaters(currentTheaters);
+            } catch (error) {
+                if (request !== theaterRequest) return;
+                currentTheaters = [];
+                showEmpty('theaters-grid', 'Could not load theaters. Please try again.');
             }
         }
 
-        async function loadTheatersByCity(cityId) {
-            showLoading('theaters-grid');
-            try {
-                const theaters = await TheaterAPI.getByCity(cityId);
-                renderTheaters(theaters);
-            } catch (e) {
-                showEmpty('theaters-grid', 'No theaters in this city');
-            }
+        function loadTheatersByCity(cityId) {
+            return loadTheaters(cityId);
         }
 
         function renderTheaters(theaters) {
             const grid = document.getElementById('theaters-grid');
-            if (theaters.length === 0) { showEmpty('theaters-grid', 'No theaters found'); return; }
+            const query = normalizeTixifySearch(document.getElementById('theater-city-search').value);
+            theaters = theaters.filter(t => [t.name, t.address, t.city?.name].some(value => normalizeTixifySearch(value).includes(query)));
+            if (theaters.length === 0) { showEmpty('theaters-grid', query ? 'No theaters match your search' : 'No theaters found'); return; }
             grid.innerHTML = theaters.map(t => `
                 <div class="card">
                     <div class="card-body">
