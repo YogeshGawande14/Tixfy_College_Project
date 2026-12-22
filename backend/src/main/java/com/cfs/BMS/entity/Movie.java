@@ -40,6 +40,7 @@ public class Movie {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20, columnDefinition = "varchar(20) default 'ACTIVE'")
+    @Builder.Default
     private MovieStatus status = MovieStatus.ACTIVE;
 
     @Enumerated(EnumType.STRING)
