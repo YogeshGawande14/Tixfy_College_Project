@@ -6,6 +6,9 @@ function formatCrowd(occupancy) {
     return { className: 'crowd-badge crowd-unavailable', text: 'Crowd data unavailable' };
   }
   const percentage = Number(occupancy.occupancyPercentage || 0);
+  if (!Number.isFinite(percentage) || percentage < 0 || percentage > 100) {
+    return { className: 'crowd-badge crowd-unavailable', text: 'Crowd data unavailable' };
+  }
   const percentLabel = `${Number.isInteger(percentage) ? percentage : percentage.toFixed(1)}%`;
   const level = occupancy.crowdLevel;
   const messages = {
@@ -27,7 +30,11 @@ export function CrowdBadge({ showId, active = true, id = undefined }) {
   });
 
   useEffect(() => {
-    if (!showId || !active) return;
+    if (!showId) {
+      setState(formatCrowd(null));
+      return;
+    }
+    if (!active) return;
     let cancelled = false;
 
     const fetchOccupancy = async () => {
