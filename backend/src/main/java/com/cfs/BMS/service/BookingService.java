@@ -164,7 +164,7 @@ public class BookingService {
         }
         if (!emailService.isConfigured()) {
             return new BookingEmailResponse(false,
-                    "Ticket email is temporarily unavailable. Please try again later.");
+                    "Ticket email is not configured. Set MAIL_USERNAME and MAIL_PASSWORD in the IntelliJ Tixify Backend run configuration.");
         }
         boolean emailSent = emailService.sendConfirmation(booking, customMessage);
         return new BookingEmailResponse(emailSent, emailSent ? "Ticket email sent." :

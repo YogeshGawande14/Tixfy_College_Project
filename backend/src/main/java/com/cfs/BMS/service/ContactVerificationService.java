@@ -141,7 +141,7 @@ public class ContactVerificationService {
                 if (emailService == null || !emailService.isConfigured()
                         || !emailService.sendRegistrationVerificationCode(destination, name, code)) {
                     throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                            "Couldn't send verification code right now. Please try again shortly.");
+                            "Email delivery is not configured or unavailable. Check MAIL_USERNAME, MAIL_PASSWORD, and the backend SMTP log.");
                 }
             } else {
                 smsService.sendMessage(destination,
