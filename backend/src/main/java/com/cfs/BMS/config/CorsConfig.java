@@ -27,7 +27,7 @@ public class CorsConfig  {
                 .filter(s -> !s.isEmpty())
                 .toArray(String[]::new);
         if (patterns.length == 0) {
-            patterns = new String[]{"*"};
+            patterns = new String[]{"http://localhost:5500"};
         }
         final String[] finalPatterns = patterns;
         return new WebMvcConfigurer() {

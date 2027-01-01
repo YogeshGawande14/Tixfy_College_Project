@@ -1,129 +1,85 @@
-# Tixify — Free Deployment Guide (TiDB Cloud Starter + Render + Vercel)
+# Tixify deployment guide
 
-This guide walks through deploying **Tixify** at **₹0** using:
-- **Database:** TiDB Cloud Starter (MySQL 8.0-compatible)
-- **Backend:** Render Free Web Service (Spring Boot + Docker)
-- **Frontend:** Vercel Hobby (React + Vite)
+This guide uses TiDB Cloud Starter (MySQL-compatible), Render for the Spring Boot API, and Vercel for the React app. It is a low-cost demo setup, not a production-availability guarantee. Render Free services sleep when idle, and Render Free plus Railway Free/Trial/Hobby block outbound SMTP. Tixify supports Resend's HTTPS API for verification, password reset, and booking emails on those plans. Configure a Resend send-only API key and a sender address on a verified domain.
 
----
+## 1. Create the MySQL database
 
-## 1. Create a Free TiDB Cloud Starter Database
+1. Create a MySQL-compatible database with your chosen provider. TiDB Cloud Starter is one option with a current free quota.
+2. Create a database/schema named `BMS` if your provider does not create one for you.
+3. Copy the provider's JDBC host, port, database, username, password, and TLS requirements. Use the complete provider URL for `DB_URL`; do not copy a command-line URL if it is not a JDBC URL.
 
-1. Sign up / log in at [tidbcloud.com](https://tidbcloud.com) (no credit card required).
-2. Click **Create Cluster** → choose **Serverless / Starter** (Free tier).
-3. Select a cloud region close to your Render backend (for example, **Singapore** or **Mumbai / AWS ap-south-1** if available).
-4. Once the cluster is ready, click **Connect**:
-   - Click **Generate Password** (save the generated password securely — it is shown once).
-   - Select **JDBC** / **General** connection details and note:
-     - **Host** (e.g., `gateway01.ap-southeast-1.prod.aws.tidbcloud.com`)
-     - **Port** (`4000`)
-     - **Username** (e.g., `2xyz...root`)
-     - **Database name** (`test`, or create `BMS` inside TiDB SQL Editor with `CREATE DATABASE IF NOT EXISTS BMS;`)
-5. Build your `MYSQL_URL` with TLS enabled:
-   ```text
-   jdbc:mysql://<TIDB_HOST>:4000/BMS?useSSL=true&requireSSL=true&serverTimezone=UTC
-   ```
-   *(If you use the default `test` database instead of `BMS`, replace `/BMS` with `/test`.)*
+Example format (replace every placeholder and preserve the provider's required TLS options):
 
----
+```text
+jdbc:mysql://<host>:<port>/BMS?sslMode=VERIFY_IDENTITY&serverTimezone=UTC
+```
 
-## 2. Deploy the Backend on Render (Docker)
+The app defaults `spring.jpa.hibernate.ddl-auto` to `update`, which creates missing tables in an existing database on startup. It does not provision the cloud database/schema itself. After a managed schema migration process is introduced, set `DDL_AUTO=validate` for production.
 
-1. Push your latest code to GitHub (make sure `main` or your deploy branch has the latest commits).
-2. Sign up / log in at [render.com](https://render.com).
-3. Click **New +** → **Web Service** → connect your GitHub repository.
-4. Configure the service:
-   - **Name:** `tixify-backend` (or any name)
-   - **Branch:** `main`
-   - **Root Directory:** `backend`
-   - **Runtime:** **Docker** (uses `backend/Dockerfile`)
-   - **Instance Type:** **Free**
-   - **Health Check Path:** `/health`
-5. Add **Environment Variables** in Render:
+## 2. Deploy the backend
 
-| Variable | Required | Value / Notes |
-| :--- | :--- | :--- |
-| `MYSQL_URL` | **Yes** | `jdbc:mysql://<TIDB_HOST>:4000/BMS?useSSL=true&requireSSL=true&serverTimezone=UTC` |
-| `MYSQL_USER` | **Yes** | Your TiDB Cloud username |
-| `MYSQL_PASSWORD` | **Yes** | Your TiDB Cloud password |
-| `CORS_ALLOWED_ORIGINS` | **Yes** | Your Vercel URL, e.g. `https://tixify.vercel.app` (temporarily `*` before Vercel is created, then update) |
-| `DDL_AUTO` | Optional | `update` (default; switch to `validate` after initial table creation if desired) |
-| `DEMO_DATA_ENABLED` | Optional | `true` for initial demo cities/shows, or `false` for clean production |
-| `DEMO_PAYMENT_ENABLED` | Optional | `true` for academic demo QR checkout; set `false` in real-money production |
-| `SETUP_TOKEN` | Recommended | Secret one-time token required in `X-Admin-Setup-Token` header for `/api/users/admin/register` |
-| `EMAIL_ENABLED` | Optional | `true` or `false` |
-| `MAIL_HOST` | If email on | `smtp.gmail.com` |
-| `MAIL_PORT` | If email on | `587` |
-| `MAIL_USERNAME` | If email on | Your Gmail / SMTP username |
-| `MAIL_PASSWORD` | If email on | Your Gmail App Password |
-| `MAIL_FROM` | If email on | Sender email address |
-| `RAZORPAY_KEY_ID` | Optional | Razorpay test/live key ID (Demo QR payment works without this) |
-| `RAZORPAY_KEY_SECRET` | Optional | Razorpay secret |
-| `FAST2SMS_API_KEY` | Optional | Fast2SMS API key (for SMS) |
+1. Create a Render Web Service from the GitHub repository.
+2. Select branch `dev2` (or the branch you deploy), set **Root Directory** to `backend`, and choose **Docker**. The multi-stage build is defined in `backend/Dockerfile`.
+3. Add the backend variables below. Use the provider's JDBC URL and credentials. Set `FRONTEND_URL` to the exact Vercel production origin, without a path or trailing slash. If you need more than one allowed origin, set `CORS_ALLOWED_ORIGINS` to a comma-separated list instead.
+4. Deploy and check `https://<backend-host>/health`. It should return `status: UP` and `database: UP`.
 
-6. Click **Create Web Service**.
-7. Wait for the Docker build & startup to finish, then verify the health endpoint in your browser:
-   ```text
-   https://<your-render-service>.onrender.com/health
-   ```
-   Expected response:
-   ```json
-   {"application":"Tixify","status":"UP","database":"UP"}
-   ```
-8. **Create the first Super Admin securely** (if `SETUP_TOKEN` is set in Render, do **not** put it in any URL; send it in the `X-Admin-Setup-Token` header once):
-   ```bash
-   curl -X POST "https://<your-render-service>.onrender.com/api/users/admin/register" \
-     -H "Content-Type: application/json" \
-     -H "X-Admin-Setup-Token: <YOUR_SETUP_TOKEN>" \
-     -d '{"name":"Admin","email":"admin@example.com","phone":"9876543210","password":"<MIN_8_CHAR_PASSWORD>"}'
-   ```
-   Once created, `isAdminSetupAvailable()` becomes `false` permanently and `/admin-register` cannot be reused.
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `PORT` | Host-provided | Render supplies this; the app binds to it. |
+| `DB_URL` | Yes | Full JDBC MySQL URL, including provider TLS options. |
+| `DB_USERNAME` | Yes | Database user. |
+| `DB_PASSWORD` | Yes | Database password. |
+| `DDL_AUTO` | Optional | Defaults to `update`; use `validate` after schema is managed separately. |
+| `FRONTEND_URL` | Yes | Frontend origin used as the default CORS allow-list entry. |
+| `CORS_ALLOWED_ORIGINS` | Optional | Comma-separated override for production and preview origins. |
+| `EMAIL_ENABLED` | Optional | Defaults to `true`. |
+| `RESEND_API_KEY` | Recommended for free hosts | Resend send-only API key; uses HTTPS and takes precedence over SMTP. |
+| `MAIL_FROM` | Email sender | Required with Resend and should be on a verified sender domain; SMTP defaults it to `MAIL_USERNAME`. |
+| `MAIL_HOST` | For SMTP | Defaults to `smtp.gmail.com`. |
+| `MAIL_PORT` | For SMTP | Defaults to `587`. |
+| `MAIL_USERNAME` | For SMTP | SMTP account username. |
+| `MAIL_PASSWORD` | For SMTP | SMTP password or app password. |
+| `RAZORPAY_MODE` | Optional | Set to `TEST` for test checkout. |
+| `RAZORPAY_KEY_ID` | For Razorpay | Test key ID. |
+| `RAZORPAY_KEY_SECRET` | For Razorpay | Test key secret. |
+| `FAST2SMS_API_KEY` | For phone OTP | Required only if phone verification/SMS is used. |
+| `DEMO_DATA_ENABLED` | Optional | Defaults to `true`; set `false` to disable sample data. |
+| `DEMO_PAYMENT_ENABLED` | Optional | Defaults to `false`; enables the demo payment endpoints. |
+| `TIXIFY_PAY_ENABLED` | Optional | Defaults to `false`; enables Tixify Pay test mode. |
+| `SETUP_TOKEN` | Recommended | Protects first Super Admin setup; keep it private. |
 
----
+`DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` take precedence. `MYSQL_URL`, `MYSQL_USER`, and `MYSQL_PASSWORD` remain supported for existing deployments. No `JWT_SECRET` is required: Tixify uses random opaque tokens stored as hashed, expiring database sessions. No `BACKEND_URL` is required for email verification: the current flow sends a one-time code rather than a callback link. The frontend receives the public backend URL through `VITE_API_BASE_URL`.
 
-## 3. Deploy the Frontend on Vercel (React + Vite)
+## 3. Deploy the frontend
 
-1. Sign up / log in at [vercel.com](https://vercel.com).
-2. Click **Add New…** → **Project** → import your GitHub repository.
-3. Configure the project:
-   - **Framework Preset:** **Vite**
-   - **Root Directory:** `frontend`
-   - **Build Command:** `npm run build`
-   - **Output Directory:** `dist`
-4. Add **Environment Variable**:
-   - **Name:** `VITE_API_BASE_URL`
-   - **Value:** `https://<your-render-service>.onrender.com/api`
-5. Click **Deploy**.
-6. Copy your live Vercel URL (e.g., `https://tixify-frontend.vercel.app`), go back to **Render → Environment**, set `CORS_ALLOWED_ORIGINS` to that exact Vercel URL (no trailing slash), and save so Render restarts with strict CORS.
+1. Import the same repository into Vercel and set **Root Directory** to `frontend`.
+2. Use the `Vite` framework preset, build command `npm run build`, and output directory `dist`.
+3. Set `VITE_API_BASE_URL` to `https://<backend-host>/api` in Vercel for Production (and Preview if needed), then deploy.
+4. Copy the Vercel production origin and set it as `FRONTEND_URL` in the backend service. Redeploy/restart the backend so the CORS allow-list is refreshed.
 
----
+`frontend/vercel.json` rewrites client-side routes to `index.html`, so refreshing pages such as `/movies` does not return a static-host 404. Local Vite development uses the `/api` proxy; production should set `VITE_API_BASE_URL` explicitly.
 
-## 4. Test the Deployed Application
+The current email-verification flow sends a one-time code for entry in the registration form; it does not generate a redirect or callback link. Therefore `BACKEND_URL` is not currently read by the app. `VITE_API_BASE_URL` is the frontend's public backend URL setting.
 
-1. **Health check:** Open `https://<render-url>/health` and confirm `"database": "UP"`.
-2. **Movie discovery:** Open your Vercel URL → verify cities, movies, and search work.
-3. **Auth:** Register a new customer (or log in) → verify session persists across refresh.
-4. **Booking & seat lock:** Open a movie → pick a show → select seats → start Demo Payment (or Razorpay test checkout) → confirm receipt & QR code appear in **My Bookings**.
-5. **SPA routing:** Refresh on `/movies` or `/bookings` directly — `vercel.json` should serve the React app without a 404.
-6. **Portals:** Test `/admin-login` (Super Admin) and `/theatre-admin` (Theatre Manager).
+## 4. Configure payment and email
 
----
+- Keep `RAZORPAY_MODE=TEST` and set the Razorpay test ID and secret in backend environment settings. The frontend obtains the public key from the backend; never put the key secret in Vercel.
+- The demo payment flow is disabled unless `DEMO_PAYMENT_ENABLED=true`. Tixify Pay test mode is controlled by `TIXIFY_PAY_ENABLED`.
+- Email verification, password reset, and booking confirmation use Resend over HTTPS when `RESEND_API_KEY` and `MAIL_FROM` are set; otherwise the app uses SMTP when configured. Resend requires a verified sender domain for production recipients. On Render Free or Railway Free/Trial/Hobby, do not rely on SMTP: those plans block it.
+- Keep all credentials in host environment settings. Do not commit `.env`, `.env.local`, or `application-local.properties`.
 
-## 5. Common Deployment Errors & Solutions
+## 5. Smoke test
 
-| Error | Cause | Solution |
-| :--- | :--- | :--- |
-| **CORS error in browser console** | `CORS_ALLOWED_ORIGINS` doesn't match Vercel URL | Set `CORS_ALLOWED_ORIGINS=https://your-app.vercel.app` (exact origin, no trailing `/`). |
-| **TiDB SSL / connection error** | Missing TLS flag in JDBC URL | Ensure `MYSQL_URL` includes `?useSSL=true&requireSSL=true`. |
-| **First API request takes 30–50s** | Render free tier sleeps after 15 min inactivity | Normal on free tier; wait ~45s for wake-up on the first visit. |
-| **Render container `Exit 137` (OOM)** | JVM exceeded 512 MB free-tier RAM | `backend/Dockerfile` already sets `-XX:MaxRAMPercentage=75.0`. Keep `DB_POOL_SIZE=5`. |
-| **404 on page refresh in Vercel** | Missing SPA rewrite | Verify `frontend/vercel.json` is present and Root Directory is `frontend`. |
-| **Frontend calls `localhost:8081`** | `VITE_API_BASE_URL` missing during Vercel build | Add `VITE_API_BASE_URL` in Vercel Project Settings → Environment Variables and **Redeploy**. |
+1. Open the Vercel URL and confirm movies, cities, theatres, and showtimes load.
+2. Register a test account and request an email code. Confirm the code arrives, verify it, then sign in.
+3. Choose a show and seats. Confirm seat availability and booking details are shown.
+4. Complete a Razorpay test payment using test credentials and check the receipt and booking history.
+5. Refresh a deep route such as `/bookings` to confirm the SPA rewrite works.
+6. Check `/health` and backend logs if a database, CORS, email, or payment step fails.
 
----
+## Free-plan caveats
 
-## 6. Free-Tier Limitations
-
-- **Render Free Web Service:** Spins down after 15 minutes of inactivity (~30–60s cold start on next request); 512 MB RAM; 750 free instance hours/month.
-- **TiDB Cloud Starter:** Free storage & RU quota limits (plenty for academic demos), and idle connections are closed periodically (handled via HikariCP `max-lifetime`).
-- **Vercel Hobby:** Non-commercial / academic use, 100 GB bandwidth/month.
+- Render Free web services spin down after 15 minutes without inbound traffic and can take about a minute to wake. Render documents Free services for exploration and hobby projects, not production workloads.
+- TiDB Cloud Starter is MySQL-compatible and has usage quotas; requests can be throttled when free quotas are exhausted.
+- Vercel Hobby is a free plan for personal projects. Check its current eligibility and usage limits for your deployment.
+- A free-tier setup is suitable for a college demo but cannot promise always-on service, mail delivery, backups, or production support.
