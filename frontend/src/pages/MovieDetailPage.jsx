@@ -802,7 +802,7 @@ export function MovieDetailPage() {
             onClick={handleTixifyPayStart}
           >
             <span>Pay with Tixify Pay</span>
-            <small>Test Mode · Instant QR</small>
+            <small>QR · Instant checkout</small>
           </button>
 
         </div>
