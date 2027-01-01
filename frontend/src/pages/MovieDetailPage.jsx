@@ -12,6 +12,7 @@ import { EmptyState, Layout, LoadingSpinner, Modal } from '../components';
 import { CrowdBadge } from '../components/CrowdBadge';
 import { SeatMap } from '../components/SeatMap';
 import { ShowSelector } from '../components/ShowSelector';
+import { TixifyPayModal } from '../components/TixifyPayModal';
 import { useAuth } from '../context/AuthContext';
 import { useCity } from '../context/CityContext';
 import { useToast } from '../context/ToastContext';
@@ -60,6 +61,13 @@ export function MovieDetailPage() {
   const [holdExpired, setHoldExpired] = useState(false);
   const [razorpayBusy, setRazorpayBusy] = useState(false);
   const [razorpayLabel, setRazorpayLabel] = useState('Proceed to Pay with Razorpay');
+  const [tixifyPaySession, setTixifyPaySession] = useState(null);
+  const [tixifyPayBusy, setTixifyPayBusy] = useState(false);
+  const [tixifyPayStatus, setTixifyPayStatus] = useState('waiting');
+  const [tixifyPayTxnid, setTixifyPayTxnid] = useState('');
+  const [tixifyPayError, setTixifyPayError] = useState('');
+  const tixifyPayRedirectRef = useRef(null);
+  const tixifyPayConfirmingRef = useRef(false);
 
   const pendingOrderRef = useRef(null);
   const pendingSelectionRef = useRef('');
@@ -115,6 +123,9 @@ export function MovieDetailPage() {
   );
 
   useEffect(() => () => stopSeatHoldCountdown(), [stopSeatHoldCountdown]);
+  useEffect(() => () => {
+    if (tixifyPayRedirectRef.current) clearTimeout(tixifyPayRedirectRef.current);
+  }, []);
 
   const selectShow = useCallback(
     async (show) => {
@@ -305,8 +316,8 @@ export function MovieDetailPage() {
   );
 
   const selectionSummary = useMemo(
-    () => evaluateSeatSelection(selectedSeats, seatLayoutConfig, currentShow?.ticketPrice || 0),
-    [selectedSeats, seatLayoutConfig, currentShow?.ticketPrice]
+    () => evaluateSeatSelection(selectedSeats, seatLayoutConfig, currentShow?.ticketPrice || 0, currentShow?.promoSeatNumber),
+    [selectedSeats, seatLayoutConfig, currentShow?.ticketPrice, currentShow?.promoSeatNumber]
   );
 
   const seatNote = selectedSeatIds.length === 0
@@ -318,6 +329,76 @@ export function MovieDetailPage() {
       : selectedSeatIds.length < selectionSummary.minSeats
         ? `Select at least ${selectionSummary.minSeats} seat${selectionSummary.minSeats === 1 ? '' : 's'}`
         : 'Adjust your selection to continue';
+
+  const handleTixifyPayConfirm = useCallback(async () => {
+    if (!tixifyPaySession || tixifyPayConfirmingRef.current) return;
+    tixifyPayConfirmingRef.current = true;
+    setTixifyPayBusy(true);
+    setTixifyPayError('');
+    try {
+      const result = await PaymentAPI.confirmTixifyPay({ bookingId: tixifyPaySession.bookingId });
+      if (result?.status !== 'SUCCESS' || !result?.txnid) throw new Error('The test payment was not confirmed.');
+      stopSeatHoldCountdown();
+      setTixifyPayTxnid(result.txnid);
+      setTixifyPayStatus('success');
+      tixifyPayRedirectRef.current = setTimeout(() => {
+        setTixifyPaySession(null);
+        navigate(`/receipt?id=${encodeURIComponent(result.bookingId)}`);
+      }, 1600);
+    } catch (error) {
+      setTixifyPayError(error.message || 'Could not confirm the test payment.');
+      setTixifyPayStatus('error');
+      tixifyPayConfirmingRef.current = false;
+    } finally {
+      setTixifyPayBusy(false);
+    }
+  }, [tixifyPaySession, navigate, stopSeatHoldCountdown]);
+
+  const handleTixifyPayStart = async () => {
+    if (!customerUser || !currentShow || !selectionSummary.validSelection || tixifyPayBusy) return;
+    setTixifyPayBusy(true);
+    setPaymentMessage('');
+    setTixifyPayError('');
+    setTixifyPayStatus('waiting');
+    setTixifyPayTxnid('');
+    tixifyPayConfirmingRef.current = false;
+    let bookingId;
+    try {
+      const created = await BookingAPI.create({ userId: customerUser.id, showId: currentShow.id, seatIds: selectedSeatIds });
+      bookingId = created?.id;
+      if (!bookingId) throw new Error('Could not reserve the selected seats. Please refresh and retry.');
+      const booking = await BookingAPI.getById(bookingId);
+      if (booking.status !== 'PENDING' || !Number.isFinite(Number(booking.totalPrice))) {
+        throw new Error('The backend did not return a valid pending booking amount.');
+      }
+      startSeatHoldCountdown(seatLayoutConfig);
+      setTixifyPaySession({ bookingId, booking, amountPaise: Math.round(Number(booking.totalPrice) * 100) });
+    } catch (error) {
+      if (bookingId) {
+        try { await BookingAPI.cancel(bookingId); } catch { /* Expired holds are released by the backend. */ }
+      }
+      setTixifyPayError(error.message || 'Could not open Tixify Pay.');
+      showToast(error.message || 'Could not open Tixify Pay.', 'error');
+    } finally {
+      setTixifyPayBusy(false);
+    }
+  };
+
+  const handleTixifyPayCancel = async () => {
+    if (!tixifyPaySession || tixifyPayBusy || tixifyPayStatus === 'success') return;
+    setTixifyPayBusy(true);
+    try {
+      await BookingAPI.cancel(tixifyPaySession.bookingId);
+      stopSeatHoldCountdown();
+      setTixifyPaySession(null);
+      tixifyPayConfirmingRef.current = false;
+    } catch (error) {
+      setTixifyPayError(error.message || 'Could not release the booking hold.');
+      setTixifyPayStatus('error');
+    } finally {
+      setTixifyPayBusy(false);
+    }
+  };
 
   const handleRazorpayConfirm = async () => {
     if (!customerUser) {
@@ -576,7 +657,7 @@ export function MovieDetailPage() {
       </div>
 
       <Modal
-        isOpen={Boolean(currentShow) && !demoSession}
+        isOpen={Boolean(currentShow)}
         onClose={() => {
           stopSeatHoldCountdown();
           setCurrentShow(null);
@@ -601,7 +682,7 @@ export function MovieDetailPage() {
           <CrowdBadge
             id="seat-crowd-status"
             showId={currentShow?.id}
-            active={Boolean(currentShow) && !demoSession}
+            active={Boolean(currentShow)}
           />
           <div className="seat-layout-heading">
             <span>Choose your seats</span>
@@ -622,6 +703,7 @@ export function MovieDetailPage() {
             availableIdsSet={availableIdsSet}
             selectedSeatIds={selectedSeatIds}
             seatLayoutConfig={seatLayoutConfig}
+            promoSeatNumber={currentShow?.promoSeatNumber}
             friendSeatOwners={friendSeatOwners}
             loading={loadingSeats}
             error={seatsError}
@@ -712,9 +794,30 @@ export function MovieDetailPage() {
           >
             {razorpayLabel}
           </button>
+          <button
+            className="btn btn-outline btn-block tixify-pay-launch"
+            style={{ marginTop: '0.65rem' }}
+            type="button"
+            disabled={!selectionSummary.validSelection || holdExpired || razorpayBusy || tixifyPayBusy}
+            onClick={handleTixifyPayStart}
+          >
+            <span>Pay with Tixify Pay</span>
+            <small>QR · Instant checkout</small>
+          </button>
 
         </div>
       </Modal>
+
+      <TixifyPayModal
+        session={tixifyPaySession}
+        status={tixifyPayStatus}
+        txnid={tixifyPayTxnid}
+        error={tixifyPayError}
+        busy={tixifyPayBusy}
+        onCancel={handleTixifyPayCancel}
+        onRetry={handleTixifyPayConfirm}
+        onElapsed={handleTixifyPayConfirm}
+      />
 
     </Layout>
   );

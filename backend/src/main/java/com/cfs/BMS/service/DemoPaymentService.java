@@ -78,7 +78,7 @@ public class DemoPaymentService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This show has no valid ticket price.");
         }
 
-        BigDecimal total = seatLayoutPolicyService.validateAndPrice(show.getScreen(), seats, show.getTicketPrice());
+        BigDecimal total = seatLayoutPolicyService.validateAndPrice(show.getScreen(), show.getPromoSeatNumber(), seats, show.getTicketPrice());
         long amountPaise;
         try {
             amountPaise = total.movePointRight(2).longValueExact();

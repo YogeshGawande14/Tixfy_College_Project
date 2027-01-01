@@ -85,8 +85,8 @@ public class BookingConfirmationEmailService {
             mailSender.send(message);
             return true;
         } catch (Exception exception) {
-            log.warn("Could not send confirmation email for booking {} ({}). Check SMTP settings and provider response.",
-                    booking.getId(), exception.getClass().getSimpleName());
+            log.warn("Could not send confirmation email for booking {} ({}). {}",
+                    booking.getId(), exception.getClass().getSimpleName(), SmtpFailureHint.forException(exception));
             return false;
         }
     }

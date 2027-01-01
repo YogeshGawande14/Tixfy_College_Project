@@ -31,6 +31,7 @@ public class ShowService {
     private final MovieService movieService;
     private final ScreenService screenService;
     private final TheaterRepository theaterRepository;
+    private final SeatLayoutPolicyService seatLayoutPolicyService;
 
     public Show addShow(ShowRequest request) {
         return saveShow(request, null);
@@ -68,6 +69,8 @@ public class ShowService {
                 .startTime(request.getStartTime())
                 .endTime(request.getEndTime())
                 .ticketPrice(request.getTicketPrice())
+                .promoSeatNumber(seatLayoutPolicyService.choosePromoSeatNumber(
+                        screen, seatRepository.findByScreenId(screen.getId()), java.util.Set.of()))
                 .build();
         return showRepository.save(show);
     }
@@ -125,7 +128,12 @@ public class ShowService {
         Screen screen = screenService.getScreenById(request.getScreenId());
         if (!Objects.equals(screen.getTheater().getId(), theatreId))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only move a show to your own screen.");
+        Long previousScreenId = existing.getScreen().getId();
         existing.setMovie(movieService.getMovieById(request.getMovieId()));
+        if (!Objects.equals(previousScreenId, screen.getId())) {
+            existing.setPromoSeatNumber(seatLayoutPolicyService.choosePromoSeatNumber(
+                    screen, seatRepository.findByScreenId(screen.getId()), java.util.Set.of()));
+        }
         existing.setScreen(screen);
         existing.setShowDate(request.getShowDate());
         existing.setStartTime(request.getStartTime());

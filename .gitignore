@@ -41,6 +41,7 @@ frontend/dist/
 .env
 .env.*
 !.env.example
+application-local.properties
 frontend/.env
 frontend/.env.*
 !frontend/.env.example

@@ -75,7 +75,7 @@ public class BookingService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This show has no valid ticket price");
         }
 
-        BigDecimal total = seatLayoutPolicyService.validateAndPrice(show.getScreen(), seats, show.getTicketPrice());
+        BigDecimal total = seatLayoutPolicyService.validateAndPrice(show.getScreen(), show.getPromoSeatNumber(), seats, show.getTicketPrice());
         try {
             total.movePointRight(2).longValueExact();
         } catch (ArithmeticException ex) {
@@ -164,7 +164,7 @@ public class BookingService {
         }
         if (!emailService.isConfigured()) {
             return new BookingEmailResponse(false,
-                    "Ticket email is temporarily unavailable. Please try again later.");
+                    "Ticket email is not configured. Set MAIL_USERNAME and MAIL_PASSWORD in the IntelliJ Tixify Backend run configuration.");
         }
         boolean emailSent = emailService.sendConfirmation(booking, customMessage);
         return new BookingEmailResponse(emailSent, emailSent ? "Ticket email sent." :

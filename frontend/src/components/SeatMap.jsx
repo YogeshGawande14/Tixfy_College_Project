@@ -8,6 +8,7 @@ export function SeatMap({
   availableIdsSet,
   selectedSeatIds = [],
   seatLayoutConfig = null,
+  promoSeatNumber = null,
   friendSeatOwners = new Map(),
   loading = false,
   error = false,
@@ -72,6 +73,7 @@ export function SeatMap({
               const isSelected = selectedSet.has(seat.id);
               const tier = tierForSeat(seat, seatLayoutConfig);
               const seatCode = String(seat.seatNumber || `${rowKey}${seat.col || ''}`).toUpperCase();
+              const isPromoSeat = seatCode === String(promoSeatNumber || '').trim().toUpperCase();
               const owners = friendSeatOwners.get(seatCode) || [];
               const isBlocked = configuredBlockedCodes.has(seatCode);
 
@@ -96,14 +98,13 @@ export function SeatMap({
                 <button
                   key={seat.id}
                   type="button"
-                  className={`seat ${stateClass}${owners.length ? ' friend-seat' : ''}${hasAisle ? ' aisle-after' : ''}`}
+                  className={`seat ${stateClass}${isPromoSeat ? ' promo-seat' : ''}${owners.length ? ' friend-seat' : ''}${hasAisle ? ' aisle-after' : ''}`}
                   style={style}
                   disabled={!isAvailable || isBlocked}
-                  aria-label={`${seatCode}, ${isBlocked ? 'unavailable' : isAvailable ? 'available' : 'booked'}${tier ? `, ${tier.name}` : ''}`}
+                  aria-label={`${seatCode}, ${isBlocked ? 'unavailable' : isAvailable ? 'available' : 'booked'}${isPromoSeat ? ', ₹1 special ticket' : ''}${tier ? `, ${tier.name}` : ''}`}
                   title={
-                    owners.length
-                      ? `Friend preference: ${owners.join(', ')} (not reserved)`
-                      : undefined
+                    [isPromoSeat ? '₹1 special ticket' : '', owners.length ? `Friend preference: ${owners.join(', ')} (not reserved)` : '']
+                      .filter(Boolean).join(' · ') || undefined
                   }
                   onClick={() => isAvailable && !isBlocked && onToggleSeat?.(seat)}
                 >

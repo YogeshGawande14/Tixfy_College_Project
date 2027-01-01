@@ -80,6 +80,11 @@ public class UserController {
                     org.springframework.http.HttpStatus.FORBIDDEN,
                     "Staff accounts must use their staff portal sign-in.");
         }
+        if (!user.isEmailVerified()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN,
+                    "Verify your email before signing in. Request a new verification code if needed.");
+        }
         return ResponseEntity.ok(portalSessionService.create(user));
     }
 

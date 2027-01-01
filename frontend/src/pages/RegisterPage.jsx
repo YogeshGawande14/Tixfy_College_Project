@@ -70,8 +70,8 @@ export function RegisterPage() {
       setStatusMessage(result.message || 'Code sent. Check your inbox or messages.');
       setStatusIsError(false);
       setTimeout(() => codeRef.current?.focus(), 0);
-    } catch {
-      setStatusMessage("Couldn't send verification code right now. Please try again shortly.");
+    } catch (err) {
+      setStatusMessage(err.message || "Couldn't send verification code right now. Please try again shortly.");
       setStatusIsError(true);
     } finally {
       setSendingCode(false);
