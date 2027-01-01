@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Comparator;
 
 @Service
 @RequiredArgsConstructor
@@ -17,7 +18,7 @@ public class CityService {
 
     public City addCity(City city)
     {
-        if (city.getName() == null || city.getName().isBlank()) {
+        if (city == null || city.getName() == null || city.getName().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "City name is required");
         }
         city.setName(city.getName().trim());
@@ -29,7 +30,9 @@ public class CityService {
 
     public List<City> getAllCities()
     {
-        return cityRepository.findAll().stream().filter(City::isActive).toList();
+        return cityRepository.findAll().stream().filter(City::isActive)
+                .sorted(Comparator.comparing(City::getName, String.CASE_INSENSITIVE_ORDER))
+                .toList();
     }
 
     public City getCityById(Long id)

@@ -9,6 +9,12 @@ function getTodayLocalIso() {
   return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 }
 
+function isUpcoming(show) {
+  if (!show.showDate || !show.startTime) return false;
+  const startsAt = new Date(`${show.showDate}T${show.startTime}`);
+  return Number.isFinite(startsAt.getTime()) && startsAt.getTime() >= Date.now();
+}
+
 export function ShowSelector({
   shows = [],
   cities = [],
@@ -28,7 +34,7 @@ export function ShowSelector({
       .filter((show) => {
         const showCityId = show.screen?.theater?.city?.id;
         return (
-          show.showDate >= today &&
+          isUpcoming(show) &&
           (!cityId || String(showCityId) === cityId) &&
           (!dateFilter || show.showDate === dateFilter)
         );

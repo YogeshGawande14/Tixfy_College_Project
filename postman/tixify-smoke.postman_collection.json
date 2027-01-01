@@ -1,0 +1,55 @@
+{
+  "info": {
+    "name": "Tixify API smoke checks",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8081/api" },
+    { "key": "cityId", "value": "1" },
+    { "key": "movieId", "value": "1" },
+    { "key": "showId", "value": "1" },
+    { "key": "searchTitle", "value": "Pune" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": { "method": "GET", "url": "{{baseUrl}}/health" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('health is available', () => pm.response.to.have.status(200));"] } }]
+    },
+    {
+      "name": "Cities",
+      "request": { "method": "GET", "url": "{{baseUrl}}/cities" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('cities returned', () => { pm.response.to.have.status(200); pm.expect(pm.response.json()).to.be.an('array'); });"] } }]
+    },
+    {
+      "name": "Movies",
+      "request": { "method": "GET", "url": "{{baseUrl}}/movies" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('movies returned', () => { pm.response.to.have.status(200); pm.expect(pm.response.json()).to.be.an('array'); });"] } }]
+    },
+    {
+      "name": "Movie search",
+      "request": { "method": "GET", "url": "{{baseUrl}}/movies/search?title={{searchTitle}}" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('search returned a list', () => { pm.response.to.have.status(200); pm.expect(pm.response.json()).to.be.an('array'); });"] } }]
+    },
+    {
+      "name": "Theaters by city",
+      "request": { "method": "GET", "url": "{{baseUrl}}/theaters/city/{{cityId}}" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('theaters returned', () => { pm.response.to.have.status(200); pm.expect(pm.response.json()).to.be.an('array'); });"] } }]
+    },
+    {
+      "name": "Shows by city",
+      "request": { "method": "GET", "url": "{{baseUrl}}/shows/city/{{cityId}}" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('city shows returned', () => { pm.response.to.have.status(200); pm.expect(pm.response.json()).to.be.an('array'); });"] } }]
+    },
+    {
+      "name": "Shows by movie",
+      "request": { "method": "GET", "url": "{{baseUrl}}/shows/movie/{{movieId}}" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('movie shows returned', () => { pm.response.to.have.status(200); pm.expect(pm.response.json()).to.be.an('array'); });"] } }]
+    },
+    {
+      "name": "Show occupancy",
+      "request": { "method": "GET", "url": "{{baseUrl}}/shows/{{showId}}/occupancy" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('occupancy is valid', () => { pm.response.to.have.status(200); const body = pm.response.json(); pm.expect(body.occupancyPercentage).to.be.within(0, 100); });"] } }]
+    }
+  ]
+}

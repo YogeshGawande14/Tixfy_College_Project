@@ -42,6 +42,10 @@ npm run dev
 
 For production builds, run `npm run build` in `frontend/` and set `VITE_API_BASE_URL` to your deployed backend `/api` URL (see `frontend/.env.example`). Backend deployment supports `PORT` and includes `backend/Dockerfile`.
 
+## Deployment
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for step-by-step free deployment instructions using **TiDB Cloud Starter**, **Render**, and **Vercel**.
+
 The default database settings are in `backend/src/main/resources/application.properties`. They use the MySQL database `BMS` and the local `root` account. Set `MYSQL_URL` and `MYSQL_USER` if your local MySQL setup uses different values. Keep passwords and email credentials out of Git; set them as environment variables in IntelliJ.
 
 Sample cities, cinemas, screens, seats, and shows are added for local demonstration. Set `DEMO_DATA_ENABLED=false` in the backend run configuration to turn off the demo data seeder.

@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScreenAPI, TheaterAPI } from '../api';
 import { EmptyState, Layout, LoadingSpinner } from '../components';
 import { useCity } from '../context/CityContext';
+import { normalizeSearch } from '../utils/search';
 
 export function TheatersPage() {
   const { cities, selectedCity, selectCity } = useCity();
@@ -13,41 +14,23 @@ export function TheatersPage() {
   // Map of theaterId -> { open, loading, error, screens, loaded }
   const [screensByTheater, setScreensByTheater] = useState({});
 
-  const loadAllTheaters = useCallback(async () => {
-    setLoading(true);
-    setErrorMessage('');
-    try {
-      const list = await TheaterAPI.getAll();
-      setTheaters(Array.isArray(list) ? list : []);
-    } catch {
-      setTheaters([]);
-      setErrorMessage('Could not load theaters');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const loadByCity = useCallback(async (cityId) => {
-    setLoading(true);
-    setErrorMessage('');
-    try {
-      const list = await TheaterAPI.getByCity(cityId);
-      setTheaters(Array.isArray(list) ? list : []);
-    } catch {
-      setTheaters([]);
-      setErrorMessage('No theaters in this city');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    if (selectedCity?.id) {
-      loadByCity(selectedCity.id);
-    } else {
-      loadAllTheaters();
-    }
-  }, [selectedCity?.id, loadByCity, loadAllTheaters]);
+    let cancelled = false;
+    setLoading(true);
+    setErrorMessage('');
+    const request = selectedCity?.id ? TheaterAPI.getByCity(selectedCity.id) : TheaterAPI.getAll();
+    request
+      .then((list) => {
+        if (!cancelled) setTheaters(Array.isArray(list) ? list : []);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setTheaters([]);
+        setErrorMessage('Could not load theaters. Please refresh and try again.');
+      })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [selectedCity?.id]);
 
   const handleToggleScreens = async (theaterId) => {
     const existing = screensByTheater[theaterId];
@@ -92,7 +75,11 @@ export function TheatersPage() {
     }
   };
 
-  const normalizedQuery = citySearch.trim().toLocaleLowerCase();
+  const normalizedQuery = normalizeSearch(citySearch);
+  const visibleTheaters = theaters.filter((theater) =>
+    [theater.name, theater.address, theater.city?.name]
+      .some((value) => normalizeSearch(value).includes(normalizedQuery))
+  );
   const visibleCitiesCount = cities.filter((city) =>
     city.name.toLocaleLowerCase().includes(normalizedQuery)
   ).length;
@@ -125,7 +112,7 @@ export function TheatersPage() {
           <input
             type="search"
             id="theater-city-search"
-            placeholder="Find a city…"
+            placeholder="Find a city or theater…"
             autoComplete="off"
             value={citySearch}
             onChange={(e) => setCitySearch(e.target.value)}
@@ -172,10 +159,10 @@ export function TheatersPage() {
             <LoadingSpinner />
           ) : errorMessage ? (
             <EmptyState message={errorMessage} />
-          ) : theaters.length === 0 ? (
-            <EmptyState message="No theaters found" />
+          ) : visibleTheaters.length === 0 ? (
+            <EmptyState message={normalizedQuery ? 'No theaters match your search' : 'No theaters found'} />
           ) : (
-            theaters.map((t) => {
+            visibleTheaters.map((t) => {
               const screenState = screensByTheater[t.id];
               const isOpen = Boolean(screenState?.open);
               return (

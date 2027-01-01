@@ -2,7 +2,6 @@ package com.cfs.BMS.service;
 
 
 import com.cfs.BMS.entity.Movie;
-import com.cfs.BMS.entity.Theater;
 import com.cfs.BMS.enums.MovieStatus;
 import com.cfs.BMS.repository.MovieRepository;
 import com.cfs.BMS.repository.ShowRepository;
@@ -91,7 +90,10 @@ public class MovieService {
     }
 
     public List<Movie> searchByTitle(String title){
-        return movieRepository.findByTitleContainingIgnoreCase(title).stream().filter(this::isPublicMovie).toList();
+        if (title == null || title.isBlank()) return List.of();
+        return movieRepository.findByTitleContainingIgnoreCase(title.trim()).stream()
+                .filter(this::isPublicMovie)
+                .toList();
     }
 
     public List<Movie> getByGenre(String genre){
