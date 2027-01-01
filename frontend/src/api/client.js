@@ -1,4 +1,3 @@
-const API_HOST = window.location.hostname || 'localhost';
 const rawEnvApiBase = import.meta.env.VITE_API_BASE_URL
   ? import.meta.env.VITE_API_BASE_URL.trim().replace(/\/+$/, '')
   : '';
@@ -13,7 +12,7 @@ export const API_BASE =
   ENV_API_BASE ||
   (window.location.port === '8081'
     ? `${window.location.origin}/api`
-    : `${window.location.protocol === 'https:' ? 'https:' : 'http:'}//${API_HOST}:8081/api`);
+    : '/api');
 
 async function apiFetch(url, options = {}) {
   try {

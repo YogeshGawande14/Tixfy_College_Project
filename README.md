@@ -71,12 +71,12 @@ The default database URL creates and uses the `BMS` database on local MySQL. By 
 
 | Variable | Purpose | Default |
 | --- | --- | --- |
-| `MYSQL_URL` | JDBC connection URL | `jdbc:mysql://localhost:3306/BMS?createDatabaseIfNotExist=true` |
-| `MYSQL_USER` | MySQL username | `root` |
-| `MYSQL_PASSWORD` | MySQL password | Empty |
+| `DB_URL` | JDBC connection URL; include the provider's TLS options | Local MySQL URL |
+| `DB_USERNAME` | MySQL username | `root` |
+| `DB_PASSWORD` | MySQL password | Empty |
 | `PORT` | Backend HTTP port | `8081` |
 
-Email delivery is configured through SMTP. For Gmail, use an app password and keep it out of Git. Set the following variables locally:
+Email delivery supports the Resend HTTPS API or SMTP. Resend is recommended on free hosts that block SMTP; set `RESEND_API_KEY` and a `MAIL_FROM` address on a verified Resend domain. When both providers are configured, Resend is used. For Gmail SMTP, use an app password and keep it out of Git.
 
 | Variable | Purpose | Default |
 | --- | --- | --- |
@@ -86,8 +86,11 @@ Email delivery is configured through SMTP. For Gmail, use an app password and ke
 | `MAIL_USERNAME` | SMTP account username | Empty |
 | `MAIL_PASSWORD` | SMTP password or app password | Empty |
 | `MAIL_FROM` | Sender address | Falls back to `MAIL_USERNAME` |
+| `RESEND_API_KEY` | Resend send-only API key; takes precedence over SMTP when `MAIL_FROM` is set | Empty |
 
-To use Razorpay’s test checkout, set `RAZORPAY_MODE=TEST`, `RAZORPAY_KEY_ID`, and `RAZORPAY_KEY_SECRET`. Use test credentials only. Phone verification requires `FAST2SMS_API_KEY`. Optional project switches include `DEMO_DATA_ENABLED=false` to disable seeded sample data, `TIXIFY_DEMO_PAYMENT_ENABLED=true` to enable the demo payment endpoints, and `TIXIFY_PAY_ENABLED=true` to enable Tixify Pay.
+The current email verification flow sends a one-time code for the registration form; it does not generate a callback link. `FRONTEND_URL` supplies the default CORS origin. `BACKEND_URL` and `JWT_SECRET` are not used: customer/staff authentication uses random opaque tokens stored as hashed, expiring database sessions.
+
+To use Razorpay’s test checkout, set `RAZORPAY_MODE=TEST`, `RAZORPAY_KEY_ID`, and `RAZORPAY_KEY_SECRET`. Use test credentials only. Phone verification requires `FAST2SMS_API_KEY`. Optional project switches include `DEMO_DATA_ENABLED=false` to disable seeded sample data, `DEMO_PAYMENT_ENABLED=true` to enable the demo payment endpoints, and `TIXIFY_PAY_ENABLED=true` to enable Tixify Pay.
 
 Do not add local passwords, API keys, or `.env` files to Git. The root `.gitignore` excludes local env files and `application-local.properties`.
 
@@ -126,6 +129,8 @@ npm run build
 ```
 
 When the frontend is deployed separately, set `VITE_API_BASE_URL` to the backend API base URL, including `/api`. See [`frontend/.env.example`](frontend/.env.example). The backend Docker configuration is in [`backend/Dockerfile`](backend/Dockerfile).
+
+For cloud setup and free-tier limitations, use [`DEPLOYMENT.md`](DEPLOYMENT.md). Render Free and Railway Free/Trial/Hobby block outbound SMTP, so use Resend's HTTPS API on those plans. Render Free also sleeps after idle periods, so it is suitable for a demo rather than a reliably always-on production service.
 
 ## API overview
 
